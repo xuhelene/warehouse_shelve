@@ -1,0 +1,40 @@
+(() => {
+  const prefix = document.currentScript?.dataset.prefix || '';
+  const $ = id => document.getElementById(prefix + id);
+  let rows = [];
+  function render() {
+    const visible = rows.filter(row => !$('project').value || !row.project_name || row.project_name === $('project').value);
+    $('rows').replaceChildren(...visible.map(row => {
+      const tr = document.createElement('tr');
+      for (const key of ['warehouse_code', 'location_code', 'project_name', 'project_code', 'location_type', 'outbound_rule']) {
+        const td = document.createElement('td');
+        td.textContent = key==='project_name'?(row[key]||'公共（库存按项目隔离）'):key==='location_type'?({normal:'正常货位',temporary:'临时货位',blocked:'不动货位'}[row[key]]||row[key]):key==='outbound_rule'?(row.location_type==='blocked'?'禁止出库':row.location_type==='temporary'?'正常货位不足时补足':'尾板优先，再FIFO'):row[key]||'—';
+        tr.append(td);
+      }
+      return tr;
+    }));
+    $('status').textContent = `共 ${rows.length} 个货位，当前显示 ${visible.length} 个`;
+  }
+  function loaded(data) {
+    rows = [...data.rows,...(data.special_locations||[])];
+    $('project').replaceChildren(new Option('全部', ''), ...[...new Set(rows.map(r => r.project_name).filter(Boolean))].map(p => new Option(p, p)));
+    render();
+  }
+  async function request(options) {
+    const response = await fetch('/whshelve/api/warehouse/locations', options), data = await response.json();
+    if (!response.ok) throw Error(data.detail || '货位数据读取失败');
+    loaded(data);
+  }
+  $('project').onchange = render;
+  $('file').onchange = async () => {
+    const file = $('file').files[0]; if (!file) return;
+    $('file').disabled = true;
+    try {
+      const body = new FormData(); body.append('file', file);
+      await request({method: 'POST', body});
+      $('status').textContent += ' · 已保存，请刷新推荐页面以加载新货位信息';
+    } catch (error) { $('status').textContent = error.message; }
+    finally { $('file').disabled = false; $('file').value = ''; }
+  };
+  request().catch(error => { $('status').textContent = error.message; });
+})();

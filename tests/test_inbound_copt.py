@@ -89,6 +89,7 @@ def test_distance_before_preference(engine):
     case.update(orders=[row(qty=40)], inventory=[], slots=["C15-45-2", "C15-1-3"], grades=[["WH", "O", "A", "高"]])
     result = execute(case)
     assert result["assignments"][0]["slot_id"] == "C15-1-3"
+    assert not any("偏好层" in warning for warning in result["warnings"])
 
 
 def test_global_capacity_selection(engine):

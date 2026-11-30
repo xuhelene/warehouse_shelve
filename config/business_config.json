@@ -1,0 +1,15 @@
+{
+  "rules": [
+    {
+      "warehouse_code": "WH01",
+      "kind": "owner",
+      "code": "KH-861",
+      "rack_start": 14,
+      "rack_end": 15,
+      "column_start": 1,
+      "column_end": 21,
+      "level_start": 1,
+      "level_end": 5
+    }
+  ]
+}

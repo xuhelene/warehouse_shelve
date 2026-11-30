@@ -701,7 +701,7 @@
       "assigned_slots": [
         "C15-1-4"
       ],
-      "warning": true
+      "warning": false
     }
   },
   {
@@ -1503,7 +1503,7 @@
       "levels": [
         3
       ],
-      "warning": true
+      "warning": false
     }
   },
   {

@@ -124,10 +124,12 @@ def test_http_lifecycle_and_saved_results(engine, monkeypatch, tmp_path):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from apps import warehouse_service as service
-    from core import sku_turnover
+    from core import sku_turnover, settings_scope
     from tools.generate_inbound_test_data import scenarios
     import json
     monkeypatch.setattr(service, "runtime_path", lambda name: tmp_path / name)
+    monkeypatch.setattr(service, "resolve_scope", lambda **kwargs: None)
+    monkeypatch.setattr(settings_scope, "migrate_legacy", lambda *args: None)
     monkeypatch.setattr(sku_turnover, "read_latest", lambda: None)
     monkeypatch.setattr(service, "read_settings", lambda: dict(slotting=dict(backend="copt", time_limit_s=10, threads=1, mip_gap=0)))
     events, models, envs = track_environments(monkeypatch)

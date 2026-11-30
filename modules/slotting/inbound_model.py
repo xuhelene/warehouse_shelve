@@ -2,6 +2,7 @@
 from copy import deepcopy
 from decimal import Decimal
 from time import monotonic
+from core.business_settings import slot_allowed
 
 
 def check_deadline(deadline):
@@ -12,7 +13,7 @@ def check_deadline(deadline):
 def prepare_groups(inventory, orders, capacities, layout, grades, deadline=float("inf")):
     occupied = {}
     for row in inventory:
-        if not row.get("staging") and row["base_quantity"] > 0:
+        if not row.get("staging") and not row.get("blocked") and row["base_quantity"] > 0:
             occupied.setdefault(row["slot_id"], []).append(row)
     groups = []
     for row in orders:
@@ -48,7 +49,7 @@ def aggregate_groups(groups, empty, layout, enabled, deadline):
             identity = (row["warehouse_code"], row["owner_code"], row["sku_id"])
             if identity not in candidates:
                 candidates[identity] = tuple(s for s, info in layout.slots.items()
-                    if s in empty and info["level"] > 1)
+                    if s in empty and info["level"] > 1 and slot_allowed(layout, row, s))
             key = (identity, row["base_quantity"], row["boxes"], row["conversion_ratio"], row["base_unit"],
                    group["cap"], group["grade"], candidates[identity])
         if key is not None and key in classes:
@@ -86,6 +87,8 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
         row = group["row"]
         candidates = []
         for slot, info in layout.slots.items():
+            if not slot_allowed(layout, row, slot):
+                continue
             rows = occupied.get(slot, [])
             if slot not in empty:
                 if not (allow_mix and group["tail"] and info["level"] == 1 and rows
@@ -158,8 +161,6 @@ def build_result(inventory, layout, groups, occupied, allow_mix, selected, stage
             row = {**group["row"], **layout.slots[slot], "tail": group["tail"], "grade": group["grade"], "mixed": mixed,
                    "appended": slot in occupied, "quantity": group["row"]["boxes"], "unit": "箱"}
             assignments.append(row)
-            if row["level"] not in preferred_levels(group):
-                warnings.append(f"{slot}未采用偏好层，按上架量及距离目标分配")
     chosen = {i for i, s in selected}
     unassigned = [{**g["row"], "reason": "库位不足，需要移库"} for i, g in enumerate(groups) if i not in chosen]
     for slot, rows in occupied.items():

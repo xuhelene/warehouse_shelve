@@ -7,16 +7,43 @@
   const point = p => new THREE.Vector3(p.x,p.z || 0,p.y);
   const slots = new Map(), labels = [], targetMarkers = [];
   let fitTop = true;
+  let fitFront = false;
   let data = {inventory:[],targets:[],paths:[],mode:'inventory'}, selected = null, rack = '', routeIndex = -1;
-  let scene, camera, perspectiveCamera, topCamera, renderer, controls, routeGroup, originMarker;
+  let projectSlots = null;
+  const fullCode=id=>{const m=/^C(\d+)-(\d+)-(\d+)$/.exec(id);return m?'01406-03-C-'+m[1].padStart(2,'0')+'-'+m[3].padStart(2,'0')+'-'+m[2].padStart(3,'0'):id;};
+  let scene, camera, perspectiveCamera, topCamera, frontCamera, renderer, controls, routeGroup, originMarker;
+  const displayQuantity=(value,unit)=>{
+    const number=Number(value);
+    return Number.isFinite(number)&&(unit==='箱'||unit==='件'||!Number.isInteger(number))?number.toFixed(3):value;
+  };
+  function remainingStockText(picks, remaining) {
+    const key=row=>JSON.stringify([row.project_name||'',row.owner_code||'',row.sku_id]);
+    const stock=new Map();
+    for(const row of remaining?.details||[]) {
+      const id=key(row),total=stock.get(id)||{...row,base:0,boxes:0};
+      total.base+=Number(row.base_quantity);
+      total.boxes+=Number(row.boxes??row.quantity);
+      stock.set(id,total);
+    }
+    const requested=new Map(picks.map(row=>[key(row),row]));
+    // 本次取走的SKU与剩余SKU的并集还原拣货前是否混放，包括已取空的SKU。
+    const mixed=new Set([...requested.values(),...stock.values()].map(row=>row.sku_id)).size>1;
+    const line=(row,total)=>
+      displayQuantity(total?.base||0,row.base_unit)+row.base_unit+' / '+displayQuantity(total?.boxes||0,'箱')+'箱';
+    const own=[...requested].map(([id,row])=>line(row,stock.get(id)));
+    const others=[...stock].filter(([id,total])=>!requested.has(id)&&total.base>0).map(([,total])=>line(total,total));
+    return '规划后剩余库存：'+own.join('\n')+
+      (mixed&&others.length?'\n其余 SKU 剩余库存：'+others.join('\n'):'');
+  }
   function showSlotPopup(event, ids=[selected]) {
     const popup=el('slot-popup'),content=el('slot-popup-content');
     content.replaceChildren();
     if(ids.length>1)ids.forEach(id=>{
-      const button=document.createElement('button');button.className='target-slot-choice';button.textContent=id;
+      const button=document.createElement('button');button.className='target-slot-choice';button.textContent=fullCode(id);
       button.onclick=()=>{selected=id;refresh();showSlotPopup(event,ids);};content.append(button);
     });
-    const title=document.createElement('strong');title.textContent='货位号：'+selected;content.append(title);
+    const title=document.createElement('strong');title.textContent='货位号：'+fullCode(selected);content.append(title);
+    const project=document.createElement('div');project.textContent=selected==='E001'?'临时货位：正常货位不足时补足，库存按项目隔离':'所属项目：'+(slots.get(selected)?.userData.project_name||'未维护');content.append(project);
     const rows=(data.targetDetails||[]).filter(row=>row.slot_id===selected);
     const remaining=data.inventory.find(row=>row.slot_id===selected);
     const quantityLabel=data.mode==='inbound'?'本次入库数量':'本次拣货数量';
@@ -25,7 +52,8 @@
     if(lines.length) lines.forEach(row=>{
       const block=document.createElement('div');block.className='slot-popup-item';
       block.textContent='SKU编号：'+row.sku_id+'\n货物名称：'+row.name+
-        '\n'+(rows.length?quantityLabel:'库存数量')+'：'+row.quantity+(row.unit==='件'?'箱':row.unit)+' / '+row.base_quantity+row.base_unit+
+        '\n项目：'+(row.project_name||'未提供')+'\n货主：'+(row.owner_name||row.owner_code||'未提供')+
+        '\n'+(rows.length?quantityLabel:'库存数量')+'：'+displayQuantity(row.quantity,row.unit)+(row.unit==='件'?'箱':row.unit)+' / '+displayQuantity(row.base_quantity,row.base_unit)+row.base_unit+
         '\n入库时间：'+(row.timestamp||'未提供').slice(0,10);content.append(block);
     });
     else {
@@ -34,7 +62,8 @@
     }
     if(data.targets.includes(selected)) {
       const block=document.createElement('div');block.className='slot-popup-item';
-      block.textContent='规划后剩余库存：'+(remaining?.quantity||'0');content.append(block);
+      block.textContent=data.mode==='outbound'&&rows.length?remainingStockText(rows,remaining):
+        '规划后剩余库存：'+(remaining?.quantity||'0.000箱/0'+(rows[0]?.base_unit||'瓶'));content.append(block);
     }
     popup.hidden=false;
     const host=el('canvas').getBoundingClientRect();
@@ -56,15 +85,28 @@
     sprite.userData.labelAspect=canvas.width/canvas.height;sprite.userData.labelPixels=(size<.5?10:12)*lines.length;
     labels.push(sprite);scene.add(sprite);return sprite;
   }
-  function setView(top) {
+  function setView(top, front=false) {
     fitTop=top;
-    const nextCamera=top?topCamera:perspectiveCamera;
+    fitFront=front;
+    el('slot-popup').hidden=true;
+    const nextCamera=front?frontCamera:top?topCamera:perspectiveCamera;
     if(camera!==nextCamera) {
       controls.dispose();camera=nextCamera;controls=new THREE.OrbitControls(camera,renderer.domElement);
       controls.enableDamping=true;controls.maxDistance=130;controls.minDistance=3;controls.minZoom=.3;controls.maxZoom=10;
-      controls.addEventListener('start',()=>{fitTop=false;el('slot-popup').hidden=true;});
+      controls.addEventListener('start',()=>{fitTop=false;fitFront=false;el('slot-popup').hidden=true;});
     }
-    if(top) {
+    if(front) {
+      const bounds=new THREE.Box3();
+      for(const mesh of slots.values())if(mesh.visible)bounds.expandByObject(mesh);
+      if(bounds.isEmpty())for(const mesh of slots.values())bounds.expandByObject(mesh);
+      const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+      const aspect=Math.max(el('canvas').clientWidth,1)/Math.max(el('canvas').clientHeight,1);
+      const span=Math.max((size.z+3)/aspect,size.y+2);
+      camera.left=-span*aspect/2;camera.right=span*aspect/2;camera.top=span/2;camera.bottom=-span/2;camera.zoom=1;camera.updateProjectionMatrix();
+      controls.target.copy(center);
+      // 沿货架深度方向平视，货架长边横向、层高竖向，使用正交投影避免透视变形。
+      camera.position.copy(center).add(new THREE.Vector3(-80,0,0));camera.up.set(0,1,0);
+    } else if(top) {
       const host=el('canvas'),width=Math.max(host.clientWidth,1),height=Math.max(host.clientHeight,1);
       const aspect=width/height;
       // 仓库长边沿画布横向展开，按可用宽高同时适配，并给标注留边距。
@@ -85,22 +127,23 @@
   function refresh() {
     const inventory=new Map(data.inventory.map(item=>[item.slot_id,item]));
     const targets=new Set(data.targets);
+    const projectRacks=new Set([...slots].filter(([id])=>!projectSlots||projectSlots.has(id)).map(([,mesh])=>mesh.userData.rack));
     for (const [id,mesh] of slots) {
       const state=id===selected?'selected':targets.has(id)?data.mode:inventory.has(id)?'stock':'empty';
       mesh.material.color.setHex(colors[state]);
-      mesh.visible=mesh.userData.level<=Number(el('level').value)&&(!rack||mesh.userData.rack===rack);
+      mesh.visible=mesh.userData.level<=Number(el('level').value)&&(!rack||mesh.userData.rack===rack)&&(!projectSlots||projectSlots.has(mesh.userData.slot_id));
       mesh.material.opacity=state==='empty'?.22:.92;
     }
     scene.children.forEach(mesh=>{
-      if(mesh.userData.rack&&!mesh.userData.slot_id)mesh.visible=(!rack||mesh.userData.rack===rack)&&(!mesh.userData.level||mesh.userData.level<=Number(el('level').value));
+      if(mesh.userData.rack&&!mesh.userData.slot_id)mesh.visible=projectRacks.has(mesh.userData.rack)&&(!rack||mesh.userData.rack===rack)&&(!mesh.userData.level||mesh.userData.level<=Number(el('level').value));
     });
     if(selected) {
       const item=inventory.get(selected),target=targets.has(selected);
-      el('detail').textContent=selected+'\n状态：'+(target?(data.mode==='inbound'?'待入库':'待出库'):item?'有库存':'空货位')+
+      el('detail').textContent=fullCode(selected)+'\n状态：'+(target?(data.mode==='inbound'?'待入库':'待出库'):item?'有库存':'空货位')+
         (target?'\n'+(data.mode==='inbound'?'本次入库数量':'本次拣货数量')+'：'+(data.targetDetails||[]).filter(row=>row.slot_id===selected).map(row=>row.base_quantity+row.base_unit).join('；'):'')+
-        '\n'+(data.targets.length?'规划后剩余库存':'库存数量')+'：'+(item?.quantity??'0');
+        '\n'+(target&&data.mode==='outbound'?remainingStockText((data.targetDetails||[]).filter(row=>row.slot_id===selected),item):
+          (data.targets.length?'规划后剩余库存':'库存数量')+'：'+(item?.quantity??'0'));
     }
-    el('summary').textContent='有效货位 '+slots.size+' · 库存货位 '+inventory.size+' · 目标货位 '+targets.size;
     while(routeGroup.children.length) {
       const child=routeGroup.children[0];routeGroup.remove(child);child.geometry.dispose();child.material.dispose();
     }
@@ -117,12 +160,12 @@
       ids.sort((a,b)=>slots.get(a).userData.level-slots.get(b).userData.level);
       const mesh=slots.get(ids[0]),element=document.createElement('button');
       element.className='target-marker';
-      element.setAttribute('aria-label','推荐货位：'+ids.join('、'));element.title=ids.join('、');
+      element.setAttribute('aria-label','推荐货位：'+ids.map(fullCode).join('、'));element.title=ids.map(fullCode).join('、');
       element.onclick=event=>{selected=ids[0];refresh();showSlotPopup(event,ids);};
       el('canvas').parentElement.append(element);
       const leader=document.createElementNS('http://www.w3.org/2000/svg','line');
       leader.setAttribute('stroke','#245ecc');leader.setAttribute('stroke-width','2.5');leader.setAttribute('stroke-linecap','round');el('target-leaders').append(leader);
-      targetMarkers.push({element,leader,ids,coordinate:mesh.userData.coordinate,position:point({...mesh.userData.coordinate,z:Number(el('level').value)-.1})});
+      targetMarkers.push({element,leader,ids,coordinate:mesh.userData.coordinate,position:point({...mesh.userData.coordinate,z:ids[0]==='E001'?.2:Number(el('level').value)-.1})});
     }
     const visibleIds=new Set(Array.from(columns.values()).flat());
     const shownPaths=data.paths.filter((path,index)=>
@@ -130,13 +173,13 @@
       (!data.pathSlots?.[index]?.length||data.pathSlots[index].some(id=>visibleIds.has(id))));
     el('summary').textContent=data.targets.length?
       (visibleIds.size?'当前显示 '+visibleIds.size+' / '+targets.size+' 个目标货位 · '+shownPaths.length+' 段路线 · 蓝线为当前筛选相关路线':'当前筛选无目标货位，路线已隐藏'):
-      '有效货位 '+slots.size+' · 库存货位 '+inventory.size;
+      '正常货位 '+(projectSlots?[...projectSlots].filter(id=>id!=='E001').length:slots.size-1)+' · 库存货位 '+[...inventory.keys()].filter(id=>!projectSlots||projectSlots.has(id)).length;
     const routeTargets=new Set((data.pathSlots||[]).flatMap((ids,index)=>shownPaths.includes(data.paths[index])?ids:[]));
     for(const marker of targetMarkers) {
       const {coordinate,ids}=marker,lane=ids[0].startsWith('C14-')?-4.2:.6;
       marker.tickStart=point({x:lane,y:coordinate.y,z:.14});
       marker.tickEnd=point({x:lane+Math.sign(coordinate.x-lane)*.65,y:coordinate.y,z:.14});
-      marker.showTick=shownPaths.length>0&&(!(data.pathSlots||[]).length||ids.some(id=>routeTargets.has(id)));
+      marker.showTick=ids[0]!=='E001'&&shownPaths.length>0&&(!(data.pathSlots||[]).length||ids.some(id=>routeTargets.has(id)));
     }
     shownPaths.forEach(path=>{
       const points=path.map(p=>point({...p,z:.12}));
@@ -207,10 +250,11 @@
     }
     scene=new THREE.Scene();scene.background=new THREE.Color(0xeef2f6);
     perspectiveCamera=new THREE.PerspectiveCamera(42,1,.1,250);
-    topCamera=new THREE.OrthographicCamera(-30,30,10,-10,.1,250);camera=perspectiveCamera;
+    topCamera=new THREE.OrthographicCamera(-30,30,10,-10,.1,250);
+    frontCamera=new THREE.OrthographicCamera(-30,30,10,-10,.1,250);camera=perspectiveCamera;
     renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));el('canvas').appendChild(renderer.domElement);
     controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxDistance=130;controls.minDistance=3;
-    controls.addEventListener('start',()=>{fitTop=false;el('slot-popup').hidden=true;});
+    controls.addEventListener('start',()=>{fitTop=false;fitFront=false;el('slot-popup').hidden=true;});
     el('close-slot-popup').onclick=()=>{el('slot-popup').hidden=true;};
     document.addEventListener('keydown',event=>{if(event.key==='Escape')el('slot-popup').hidden=true;});
     scene.add(new THREE.AmbientLight(0xffffff,.8));const light=new THREE.DirectionalLight(0xffffff,.6);light.position.set(-10,25,-10);scene.add(light);
@@ -232,15 +276,17 @@
       if(item.slot_id) {
         const slot=slotDefinitions.get(item.slot_id);
         if(!slot||slots.has(item.slot_id))throw new Error('无效或重复货位：'+item.slot_id);
-        object.userData={slot_id:slot.slot_id,level:slot.level,rack:slot.rack,coordinate:p};slots.set(slot.slot_id,object);
+        object.userData={slot_id:slot.slot_id,level:slot.level,rack:slot.rack,project_name:slot.project_name,coordinate:p};slots.set(slot.slot_id,object);
       }
     }
     if(slots.size!==layout.slots.length)throw new Error('货位数据与布局图不一致');
     const axes=new THREE.AxesHelper(2);scene.add(axes);
     routeGroup=new THREE.Group();scene.add(routeGroup);
     originMarker=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12),new THREE.MeshPhongMaterial({color:0x23364b}));scene.add(originMarker);originMarker.position.copy(point({...config.origin,z:.2}));
+    originMarker.userData={slot_id:'E001',level:1,rack:'E001',coordinate:{...config.origin,z:.2}};
+    slots.set('E001',originMarker);
     setView(true);demo('empty');
-    new ResizeObserver(()=>{const host=el('canvas');camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);if(fitTop)setView(true);}).observe(el('canvas'));
+    new ResizeObserver(()=>{const host=el('canvas');camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);if(fitTop)setView(true);else if(fitFront)setView(false,true);}).observe(el('canvas'));
     function animate(){requestAnimationFrame(animate);controls.update();
       for(const sprite of labels) {
         const scale=(camera.isOrthographicCamera?(camera.top-camera.bottom)/camera.zoom:2*camera.position.distanceTo(sprite.position)*Math.tan(camera.fov*Math.PI/360))/Math.max(el('canvas').clientHeight,1);
@@ -272,14 +318,16 @@
       if(!down||Math.hypot(event.clientX-down.x,event.clientY-down.y)>5)return;
       const rect=renderer.domElement.getBoundingClientRect();mouse.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
       ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(Array.from(slots.values()).filter(mesh=>mesh.visible))[0];
-      if(hit){selected=hit.object.userData.slot_id;el('slotId').value=selected;refresh();showSlotPopup(event);}
+      if(hit){selected=hit.object.userData.slot_id;el('slotId').value=fullCode(selected);refresh();showSlotPopup(event);}
       else el('slot-popup').hidden=true;
     });
     el('mode').onchange=()=>demo(el('mode').value);
     el('level').onchange=()=>{el('slot-popup').hidden=true;refresh();};
     el('perspective').onclick=()=>setView(false);el('top').onclick=()=>setView(true);
+    if(el('front'))el('front').onclick=()=>setView(false,true);
     el('locate').onclick=()=>{
-      const id=el('slotId').value.trim().toUpperCase(),mesh=slots.get(id);
+      const value=el('slotId').value.trim().toUpperCase(),match=/^01406-03-C-(\d{2})-(\d{2})-(\d{3})$/.exec(value);
+      const id=match?'C'+Number(match[1])+'-'+Number(match[3])+'-'+Number(match[2]):value,mesh=slots.get(id);
       if(!mesh){el('detail').textContent='货位不存在（20—22 列的第 1、2 层为通道）。';return;}
       selected=id;rack='';el('level').value='5';el('level').onchange();controls.target.copy(mesh.position);camera.position.copy(mesh.position).add(new THREE.Vector3(-5,5,-6));controls.update();
     };
@@ -288,6 +336,6 @@
       if(!Number.isFinite(x)||!Number.isFinite(y)||x < -5.4||x>3||y<0||y>=2){el('detail').textContent='起点范围：X 为 -5.4 到 3，Y 为 0 到小于 2。';return;}
       config.origin={x,y,z:0};originMarker.position.copy(point({x,y,z:.2}));demo(el('mode').value);
     };
-    window.warehousePreview={config,setData,setRoute:index=>{routeIndex=Number(index);refresh();},setRack:value=>{rack=value;selected=null;el('slot-popup').hidden=true;el('detail').textContent='点击货位查看编号与状态。';refresh();},getSlots:()=>Array.from(slots.values()).map(mesh=>({...mesh.userData}))};
+    window.warehousePreview={config,setData,setProjectSlots:ids=>{projectSlots=ids?new Set(ids):null;selected=null;el('slot-popup').hidden=true;refresh();},setRoute:index=>{routeIndex=Number(index);refresh();},setRack:value=>{rack=value;selected=null;el('slot-popup').hidden=true;el('detail').textContent='点击货位查看编号与状态。';refresh();},getSlots:()=>Array.from(slots.values()).filter(mesh=>mesh!==originMarker).map(mesh=>({...mesh.userData}))};
   } catch(error) {el('error').textContent='三维预览加载失败：'+error.message;}
 })();

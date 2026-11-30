@@ -1,10 +1,10 @@
-param([string]$Docker = "docker")
+param([string]$Docker = "docker", [string]$OutputDirectory = "dist/docker-linux-amd64")
 $ErrorActionPreference = "Stop"
 if (Test-Path -LiteralPath $Docker -PathType Leaf) {
     $env:PATH = (Split-Path -Parent (Resolve-Path $Docker)) + [IO.Path]::PathSeparator + $env:PATH
 }
 Set-Location (Split-Path -Parent $PSScriptRoot)
-$Delivery = Join-Path (Get-Location) "dist/docker-linux-amd64"
+$Delivery = Join-Path (Get-Location) $OutputDirectory
 New-Item -ItemType Directory -Force $Delivery | Out-Null
 & $Docker build --platform linux/amd64 -t warehouse-shelve:linux-amd64 .
 if ($LASTEXITCODE -ne 0) { throw "Docker build failed" }
@@ -31,7 +31,22 @@ try {
     & $Docker logs $Name 2>&1 | Out-File "$Delivery/container-test.log" -Encoding utf8
     & $Docker rm -f $Name
 }
-& $Docker run --rm --mount "type=bind,source=$TestRoot/results,target=/app/results" --mount "type=bind,source=$TestRoot/config,target=/app/config" warehouse-shelve:linux-amd64 python -c "import json; from pathlib import Path; from core.algorithm_settings import read_settings; files=list(Path('/app/results/warehouse').glob('*/result.json')); assert len(files)==2; assert all(json.loads(p.read_text())['status']=='feasible' for p in files); settings=read_settings(); assert all(settings[k]['threads']==2 for k in ('slotting','picking_path')); print('PASS persisted results and settings after container recreation')"
+$PersistenceCheck = @'
+import json
+from pathlib import Path
+from core.algorithm_settings import read_settings
+from core.settings_scope import selection_scope, use_scope
+from core.warehouse_config import read_warehouse_config
+
+files = list(Path('/app/results/warehouse').glob('*/result.json'))
+assert len(files) == 2
+assert all(json.loads(path.read_text())['status'] == 'feasible' for path in files)
+with use_scope(selection_scope(read_warehouse_config())):
+    settings = read_settings()
+    assert all(settings[key]['threads'] == 2 for key in ('slotting', 'picking_path'))
+print('PASS persisted results and scoped settings after container recreation')
+'@
+& $Docker run --rm --mount "type=bind,source=$TestRoot/results,target=/app/results" --mount "type=bind,source=$TestRoot/config,target=/app/config" warehouse-shelve:linux-amd64 python -c $PersistenceCheck
 if ($LASTEXITCODE -ne 0) { throw "Persistence verification failed" }
 & $Docker save -o "$Delivery/warehouse-shelve-linux-amd64.tar" warehouse-shelve:linux-amd64
 if ($LASTEXITCODE -ne 0) { throw "Docker export failed" }

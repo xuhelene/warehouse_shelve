@@ -1,0 +1,253 @@
+[
+  {
+    "id": "no_rules",
+    "rules": [],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "WH",
+    "expected_slots": [
+      "C15-1-2",
+      "C16-1-2"
+    ]
+  },
+  {
+    "id": "sku",
+    "rules": [
+      {
+        "warehouse_code": "WH",
+        "kind": "sku",
+        "code": "A",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      }
+    ],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "WH",
+    "expected_slots": [
+      "C15-1-2"
+    ]
+  },
+  {
+    "id": "owner",
+    "rules": [
+      {
+        "warehouse_code": "WH",
+        "kind": "owner",
+        "code": "O",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      }
+    ],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "WH",
+    "expected_slots": [
+      "C15-1-2"
+    ]
+  },
+  {
+    "id": "union",
+    "rules": [
+      {
+        "warehouse_code": "WH",
+        "kind": "sku",
+        "code": "A",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      },
+      {
+        "warehouse_code": "WH",
+        "kind": "sku",
+        "code": "A",
+        "rack_start": 16,
+        "rack_end": 16,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      }
+    ],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "WH",
+    "expected_slots": [
+      "C15-1-2",
+      "C16-1-2"
+    ]
+  },
+  {
+    "id": "intersection",
+    "rules": [
+      {
+        "warehouse_code": "WH",
+        "kind": "sku",
+        "code": "A",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      },
+      {
+        "warehouse_code": "WH",
+        "kind": "owner",
+        "code": "O",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      }
+    ],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "WH",
+    "expected_slots": [
+      "C15-1-2"
+    ]
+  },
+  {
+    "id": "disjoint",
+    "rules": [
+      {
+        "warehouse_code": "WH",
+        "kind": "sku",
+        "code": "A",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      },
+      {
+        "warehouse_code": "WH",
+        "kind": "owner",
+        "code": "O",
+        "rack_start": 16,
+        "rack_end": 16,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      }
+    ],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "WH",
+    "expected_slots": []
+  },
+  {
+    "id": "sku_exclusive",
+    "rules": [
+      {
+        "warehouse_code": "WH",
+        "kind": "sku",
+        "code": "B",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      }
+    ],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "WH",
+    "expected_slots": [
+      "C16-1-2"
+    ]
+  },
+  {
+    "id": "owner_exclusive",
+    "rules": [
+      {
+        "warehouse_code": "WH",
+        "kind": "owner",
+        "code": "P",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      }
+    ],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "WH",
+    "expected_slots": [
+      "C16-1-2"
+    ]
+  },
+  {
+    "id": "overlap",
+    "rules": [
+      {
+        "warehouse_code": "WH",
+        "kind": "sku",
+        "code": "A",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      },
+      {
+        "warehouse_code": "WH",
+        "kind": "sku",
+        "code": "B",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      }
+    ],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "WH",
+    "expected_slots": []
+  },
+  {
+    "id": "other_warehouse",
+    "rules": [
+      {
+        "warehouse_code": "WH",
+        "kind": "sku",
+        "code": "A",
+        "rack_start": 15,
+        "rack_end": 15,
+        "column_start": 1,
+        "column_end": 1,
+        "level_start": 2,
+        "level_end": 2
+      }
+    ],
+    "sku": "A",
+    "owner": "O",
+    "warehouse": "OTHER",
+    "expected_slots": [
+      "C15-1-2",
+      "C16-1-2"
+    ]
+  }
+]

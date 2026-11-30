@@ -1,13 +1,14 @@
 """先按层级偏好贪心分配；总空位或一层空位不足时考虑合法混托。"""
 from copy import deepcopy
 from time import monotonic
+from core.business_settings import slot_allowed
 
 
 def solve(inventory, orders, capacities, layout, grades, deadline):
     stock = deepcopy(inventory)
     occupied = {}
     for row in stock:
-        if not row.get("staging") and row["base_quantity"] > 0:
+        if not row.get("staging") and not row.get("blocked") and row["base_quantity"] > 0:
             occupied.setdefault(row["slot_id"], []).append(row)
     empty = set(layout.slots) - occupied.keys()
     groups = []
@@ -38,6 +39,8 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
             if group["tail"] and (required > len(empty) or tail_required > floor_empty):
                 candidates = []
                 for slot, rows in occupied.items():
+                    if not slot_allowed(layout, row, slot):
+                        continue
                     if layout.slots[slot]["level"] != 1 or len({r["sku_id"] for r in rows}) != 1:
                         continue
                     if rows[0]["owner_code"] != row["owner_code"]:
@@ -59,6 +62,10 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
                 # 本次多个不同SKU尾板可以组托，不移动已有库存。
                 merged = False
                 for other in retained:
+                    if not any(layout.slots[s]["level"] == 1 and
+                               all(slot_allowed(layout, r, s) for r in other["details"] + group["details"])
+                               for s in empty):
+                        continue
                     if not any(layout.slots[s]["level"] == 1 for s in empty):
                         break
                     if other["target"] or not other["tail"] or other["details"][0]["owner_code"] != row["owner_code"]:
@@ -87,7 +94,8 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
         if monotonic() >= deadline:
             raise TimeoutError("入库规划达到时间上限，未发布不完整方案")
         mixed = len({r["sku_id"] for r in group["details"]}) > 1
-        legal = [s for s in empty if (not mixed or layout.slots[s]["level"] == 1) and
+        legal = [s for s in empty if all(slot_allowed(layout, r, s) for r in group["details"]) and
+                 (not mixed or layout.slots[s]["level"] == 1) and
                  (group["tail"] or layout.slots[s]["level"] > 1)]
         preferred_levels = {1} if group["tail"] else {2} if group["grade"] == "高" else {2, 3, 4} if group["grade"] == "中" else {5}
         preferred = [s for s in legal if layout.slots[s]["level"] in preferred_levels]
@@ -98,8 +106,6 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
             continue
         if slot in empty:
             empty.remove(slot)
-        if layout.slots[slot]["level"] not in preferred_levels:
-            warnings.append(f"{slot}偏好层不足，按距离退让")
         leg = layout.leg("STAGING", slot)
         legs.append(leg)
         for row in group["details"]:

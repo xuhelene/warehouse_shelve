@@ -7,6 +7,7 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules
 PROJECT_ROOT = Path(SPECPATH).resolve().parent
 
 datas = [
+    (str(PROJECT_ROOT / "config" / "location_catalog.json"), "config"),
     (str(PROJECT_ROOT / "data"), "data"),
     (str(PROJECT_ROOT / "apps" / "templates"), "apps/templates"),
     (str(PROJECT_ROOT / "apps" / "static"), "apps/static"),

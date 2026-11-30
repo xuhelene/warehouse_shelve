@@ -1,6 +1,6 @@
 """按近30天入库+出库箱数累计贡献80%/95%计算周转等级。"""
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from io import BytesIO
 import json
 from uuid import uuid4
@@ -8,6 +8,7 @@ from uuid import uuid4
 import pandas as pd
 
 from core.paths import default_input_path, runtime_path
+from core.settings_scope import scoped_path, current_scope
 
 
 def calculate(content: bytes, filename: str, end_date: date | None) -> dict:
@@ -21,9 +22,16 @@ def calculate(content: bytes, filename: str, end_date: date | None) -> dict:
     else:
         raise ValueError("仅支持 CSV、XLSX")
     frame.columns = frame.columns.str.strip()
-    required = {"操作类型", "操作时间", "仓库编码", "货主编码", "货品编码", "主单位数量", "转换率"}
+    required = {"操作类型", "操作时间", "仓库编码", "货主编码", "货品编码", "订单单位数量", "订单单位"}
     if required - set(frame.columns):
         raise ValueError("缺少字段：" + "、".join(sorted(required - set(frame.columns))))
+    scope = current_scope()
+    if scope:
+        frame = frame.loc[frame["仓库编码"].str.strip().eq(scope["warehouse_code"])]
+        if "项目名称" not in frame.columns or frame["项目名称"].str.strip().eq("").any():
+            raise ValueError("周转记录缺少项目名称")
+        from core.location_catalog import project_scope
+        frame = frame.loc[frame["项目名称"].str.strip().map(project_scope).eq(scope["project_code"])]
     movements = frame.loc[frame["操作类型"].str.strip().isin(["入库", "出库"])]
     if movements.empty:
         raise ValueError("没有入库或出库记录")
@@ -35,17 +43,21 @@ def calculate(content: bytes, filename: str, end_date: date | None) -> dict:
     selected = movements.loc[(dates.dt.date >= start_date) & (dates.dt.date <= end_date)]
     if selected.empty:
         raise ValueError("所选30天窗口没有入库或出库记录，未更新结果")
+    from apps.warehouse_data import load_specs, normalize_order
+    specs = load_specs()["rows"]
     totals, outbound_totals = {}, {}
     for index, row in selected.iterrows():
         warehouse, owner, sku = row["仓库编码"].strip(), row["货主编码"].strip(), row["货品编码"].strip()
         if not warehouse or not owner or not sku:
             raise ValueError(f"第 {index + 2} 行：仓库编码、货主编码、货品编码不能为空")
+        order = dict(sku_id=sku, warehouse_code=warehouse, owner_code=owner,
+                     quantity=row["订单单位数量"], unit=row["订单单位"].strip(),
+                     project_name=row.get("项目名称", ""), owner_name=row.get("货主名称", ""))
         try:
-            qty, ratio = Decimal(row["主单位数量"]), Decimal(row["转换率"])
-            if not qty.is_finite() or not ratio.is_finite() or qty < 0 or ratio <= 0:
-                raise InvalidOperation
-        except InvalidOperation as error:
-            raise ValueError(f"第 {index + 2} 行：主单位数量或转换率无效") from error
+            normalize_order(order, specs)
+        except ValueError as error:
+            raise ValueError(f"第 {index + 2} 行：{error}") from error
+        qty, ratio = order["base_quantity"], order["conversion_ratio"]
         key = (warehouse, owner, sku)
         totals[key] = totals.get(key, Decimal(0)) + qty / ratio
         if row["操作类型"].strip() == "出库":
@@ -64,7 +76,7 @@ def calculate(content: bytes, filename: str, end_date: date | None) -> dict:
                              movement_boxes=str(qty), rank=rank, grade=grade))
     return dict(start_date=start_date.isoformat(), end_date=end_date.isoformat(),
                 outbound_rows=sum(selected["操作类型"].str.strip().eq("出库")), sku_count=len(rows), rows=rows,
-                metric="入库+出库主单位数量÷转换率；1件=1箱；按仓库+货主+SKU分别统计",
+                metric="入库+出库订单数量按SKU订单单位与主单位换算为箱；按仓库+货主+SKU分别统计",
                 ranking="同仓库按搬运量降序，累计贡献80%/95%；跨阈值条目归入当前等级；零搬运量最低；同量按SKU、货主编码排序")
 
 
@@ -76,9 +88,12 @@ def update(content=None, filename="", end_date=None, *, output_root=None):
     elif end_date is None:
         end_date = (datetime.now(timezone.utc) + timedelta(hours=8)).date()
     result = calculate(content, filename, end_date)
+    scope = current_scope()
+    if scope:
+        result["scope"] = scope
     result.update(run_id=uuid4().hex, source="sample" if sample else "upload",
                   filename=filename, updated_at=datetime.now(timezone.utc).isoformat())
-    root = output_root or runtime_path("results/sku_turnover")
+    root = output_root or scoped_path("results/sku_turnover", runtime_path("results/sku_turnover"))
     folder = root / result["run_id"]
     folder.mkdir(parents=True)
     (folder / ("orders.xlsx" if filename.lower().endswith(".xlsx") else "orders.csv")).write_bytes(content)
@@ -91,5 +106,19 @@ def update(content=None, filename="", end_date=None, *, output_root=None):
 
 
 def read_latest():
-    path = runtime_path("results/sku_turnover/latest.json")
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    path = scoped_path("results/sku_turnover/latest.json", runtime_path("results/sku_turnover/latest.json"))
+    if not path.exists():
+        return None
+    result = json.loads(path.read_text(encoding="utf-8"))
+    scope = current_scope()
+    if scope and "scope" not in result:
+        result["rows"] = [r for r in result["rows"] if r["warehouse_code"] == scope["warehouse_code"]]
+        if not result["rows"]:
+            return None
+        filename = "orders.xlsx" if result["filename"].lower().endswith(".xlsx") else "orders.csv"
+        source = path.parent / result["run_id"] / filename
+        if source.exists():
+            result.update(calculate(source.read_bytes(), filename, date.fromisoformat(result["end_date"])))
+        result["sku_count"] = len(result["rows"])
+        result["scope"] = scope
+    return result

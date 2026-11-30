@@ -181,7 +181,7 @@ def solve_with_copt(
         "single_slot_items": len(single_slot_items),
         "symmetry_pairs_added": sym_pairs_added,
     }
-    for attr in ["objval", "bestbnd", "mipgap"]:
+    for key, attr in [("objval", "objval"), ("bestbnd", "bestbnd"), ("mipgap", "bestgap")]:
         if hasattr(m, attr):
-            meta[attr] = getattr(m, attr)
+            meta[key] = getattr(m, attr)
     return sol, meta

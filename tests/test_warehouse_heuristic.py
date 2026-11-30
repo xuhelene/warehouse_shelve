@@ -196,7 +196,7 @@ def test_full_forbidden_floor_one_and_tail_fallback():
     assert store([], [row(qty=40)], ["C15-1-1"])["unassigned"]
     result = store([], [row(qty=1)], ["C15-1-3"])
     assert result["assignments"][0]["level"] == 3
-    assert result["warnings"]
+    assert not result["warnings"]
 
 
 def test_no_new_mix_on_upper_floors_and_released_single_can_append():
@@ -247,7 +247,8 @@ def test_missing_owner_and_ambiguous_specs_fail_without_fallback():
 def test_persistence_success_failure_and_unique_runs(tmp_path):
     settings = {key: dict(backend="heuristic", time_limit_s=10, threads=8) for key in ("slotting", "picking_path")}
     specs = [dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40")]
-    payload = dict(inventory=[row()], orders=[row(qty=3)], specs=specs)
+    payload = dict(inventory=[dict(row(), warehouse_code="WH01", project_name="老窖城配项目")],
+                   orders=[dict(row(qty=3), warehouse_code="WH01", project_name="老窖城配项目")], specs=specs)
     first = plan("picking_path", payload, output_root=tmp_path, settings=settings)
     second = plan("picking_path", payload, output_root=tmp_path, settings=settings)
     assert first["status"] == "feasible" and first["run_id"] != second["run_id"]

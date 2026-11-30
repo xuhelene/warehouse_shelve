@@ -33,7 +33,7 @@ def scenarios():
     add("preference_before_distance", "5.4", [row(qty=40)], ["C15-1-3", "C15-45-2"],
         expected={"assigned_slots": ["C15-45-2"]}, grades=[["WH", "O", "A", "高"]])
     add("fallback_by_distance", "5.4", [row(qty=40)], ["C15-45-3", "C15-1-4"],
-        expected={"assigned_slots": ["C15-1-4"], "warning": True}, grades=[["WH", "O", "A", "高"]])
+        expected={"assigned_slots": ["C15-1-4"], "warning": False}, grades=[["WH", "O", "A", "高"]])
     add("medium_all_preferred", "BR-03", [row(qty=40)], ["C15-45-2", "C15-1-4"],
         expected={"levels": [4]}, grades=[["WH", "O", "A", "中"]])
     for qty, count, tails in (("0", 0, 0), ("0.01", 1, 1), ("39.999", 1, 1),
@@ -43,7 +43,7 @@ def scenarios():
     add("fractional_first", "5.4", [row(qty=39.9), row("B", "0.5")],
         ["C15-1-1", "C15-1-2"], expected={"sku_levels": {"A": 2, "B": 1}})
     add("full_floor_one_forbidden", "5.4", [row(qty=40)], ["C15-1-1"], expected={"unassigned": "40"})
-    add("tail_upper_fallback", "BR-02", [row(qty=1)], ["C15-1-3"], expected={"levels": [3], "warning": True})
+    add("tail_upper_fallback", "BR-02", [row(qty=1)], ["C15-1-3"], expected={"levels": [3], "warning": False})
     add("no_slots", "5.3/5.4", [row(qty=41)], [], expected={"unassigned": "41"})
     add("partial_capacity", "5.3/5.4", [row(qty=81)], ["C15-1-2"], expected={"unassigned": "80"})
     add("independent_tails", "5.4", [row(), row("B")], ["C15-1-1", "C15-2-1"], expected={"mixed": False})

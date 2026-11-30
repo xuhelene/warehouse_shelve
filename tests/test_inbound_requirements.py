@@ -65,8 +65,8 @@ def execute(case):
         assert assigned and all(r["mixed"] == expected["mixed"] for r in assigned)
     if "unassigned" in expected:
         assert quantities(result["unassigned"]) == D(expected["unassigned"])
-    if expected.get("warning"):
-        assert result["warnings"]
+    if "warning" in expected:
+        assert bool(result["warnings"]) == expected["warning"]
     if result["unassigned"]:
         assert result["message"] == "库位不足，需要移库"
     return result

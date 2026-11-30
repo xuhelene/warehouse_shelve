@@ -1,15 +1,15 @@
 {
-  "version": 9,
-  "updated_at": "2026-11-06T09:07:39.951481+00:00",
+  "version": 10,
+  "updated_at": "2026-11-13T00:53:22.132669+00:00",
   "slotting": {
-    "backend": "ortools",
+    "backend": "heuristic",
     "time_limit_s": 10.0,
     "threads": 1,
     "mip_gap": 0.005
   },
   "picking_path": {
     "backend": "heuristic",
-    "time_limit_s": 60.0,
+    "time_limit_s": 10.0,
     "threads": 8,
     "mip_gap": 0.005
   }

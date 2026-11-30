@@ -4,7 +4,11 @@ from fastapi.testclient import TestClient
 
 from apps import warehouse_service as service
 from core import sku_turnover
-from test_warehouse_heuristic import row
+from test_warehouse_heuristic import row as base_row
+
+
+def row(*args, **kwargs):
+    return dict(base_row(*args, **kwargs), warehouse_code="WH01", project_name="老窖城配项目")
 
 
 @pytest.fixture
@@ -27,6 +31,20 @@ def test_plan_save_read_result_and_input_validation(client):
     assert data["status"] == "partial"
     assert data["shortages"][0]["shortage_quantity"] == "5"
     assert client.get("/api/warehouse/runs/" + data["run_id"]).json() == data
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    page = client.get("/warehouse-results/" + data["run_id"])
+    assert "下载 Excel 表格" in page.text
+    assert "下载完整结果 JSON" not in page.text
+    assert f'/api/warehouse/runs/{data["run_id"]}/excel' in page.text
+    response = client.get("/api/warehouse/runs/" + data["run_id"] + "/excel")
+    assert response.status_code == 200
+    sheet = load_workbook(BytesIO(response.content)).active
+    assert sheet.title == "出库拣货明细"
+    assert sheet.max_row == len(data["picks"]) + 1
+    assert sheet.cell(1, 15).value == "送出口趟次"
+    assert sheet.cell(2, 15).value == data["picks"][0]["trip"]
     assert "warehouse-result.js" in client.get("/warehouse-results/" + data["run_id"]).text
     assert client.get("/api/warehouse/runs/invalid").status_code == 404
     assert client.post("/api/slotting/plan", json={}).status_code == 422
@@ -44,6 +62,27 @@ def test_inbound_plan_and_upload_specs(client):
     result = response.json()
     assert result["status"] == "feasible"
     assert result["assignments"][0]["level"] == 5
+    page = client.get("/warehouse-results/" + result["run_id"])
+    assert "下载 Excel 表格" in page.text
+    assert "下载完整结果 JSON" not in page.text
+    assert f'/api/warehouse/runs/{result["run_id"]}/excel' in page.text
+    assert "warehouse-result.js?v=" in page.text
+    assert page.headers["cache-control"] == "no-cache"
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    response = client.get("/api/warehouse/runs/" + result["run_id"] + "/excel")
+    assert response.status_code == 200
+    assert result["run_id"] + ".xlsx" in response.headers["content-disposition"]
+    sheet = load_workbook(BytesIO(response.content)).active
+    assert list(next(sheet.values)) == ["关联单号", "货主", "SKU", "名称", "货位", "层", "入库时间",
+                                       "主单位数量", "主单位", "箱数", "尾板", "混托", "追加", "周转等级", "送出口趟次", "项目"]
+    assert sheet.max_row == len(result["assignments"]) + 1
+    assert sheet.cell(2, 3).value == "A"
+    assert sheet.cell(2, 10).value == 40
+    assert sheet.cell(2, 13).value == "否"
+    assert sheet.cell(2, 15).value == "—"
+    assert client.get("/api/warehouse/runs/invalid/excel").status_code == 404
 
 
 def test_inputs_are_received_by_unified_router(client):

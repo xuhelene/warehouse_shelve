@@ -13,7 +13,8 @@ COPY modules/ modules/
 COPY solvers/ solvers/
 COPY data/slotting/existing_inventory.csv data/slotting/orders.csv data/slotting/orders_split_demo.csv data/slotting/
 COPY data/picking_path/ data/picking_path/
-COPY data/sku.xlsx data/warehouse_layout.json data/
+COPY data/sku.xlsx data/warehouse_layout.json data/货主清单.xlsx data/货架.xlsx data/
+COPY config/location_catalog.json config/location_catalog.json
 RUN mkdir -p results config
 EXPOSE 8010
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

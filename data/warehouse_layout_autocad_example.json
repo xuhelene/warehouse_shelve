@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "warehouse_id": "WH-01",
+  "layout_revision": "1",
+  "warehouse_type": "rack",
+  "unit": "m",
+  "nodes": [
+    {
+      "id": "IN",
+      "x": -2,
+      "y": 0
+    },
+    {
+      "id": "A",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "B",
+      "x": 0,
+      "y": 6
+    },
+    {
+      "id": "C",
+      "x": 4,
+      "y": 6
+    },
+    {
+      "id": "OUT",
+      "x": 4,
+      "y": 0
+    }
+  ],
+  "aisles": [
+    {
+      "id": "L1",
+      "from": "IN",
+      "to": "A",
+      "direction": "both",
+      "width": 2,
+      "cad_ref": {
+        "handle": "A1",
+        "entity_type": "LINE",
+        "layer": "WH_AISLE_BOTH",
+        "segment_index": 0
+      }
+    },
+    {
+      "id": "L2",
+      "from": "A",
+      "to": "B",
+      "direction": "forward",
+      "width": 2,
+      "cad_ref": {
+        "handle": "A2",
+        "entity_type": "LWPOLYLINE",
+        "layer": "WH_AISLE_FORWARD",
+        "segment_index": 0
+      }
+    },
+    {
+      "id": "L3",
+      "from": "B",
+      "to": "C",
+      "direction": "forward",
+      "width": 2,
+      "cad_ref": {
+        "handle": "A2",
+        "entity_type": "LWPOLYLINE",
+        "layer": "WH_AISLE_FORWARD",
+        "segment_index": 1
+      }
+    },
+    {
+      "id": "L4",
+      "from": "C",
+      "to": "OUT",
+      "direction": "forward",
+      "width": 2,
+      "cad_ref": {
+        "handle": "A2",
+        "entity_type": "LWPOLYLINE",
+        "layer": "WH_AISLE_FORWARD",
+        "segment_index": 2
+      }
+    },
+    {
+      "id": "L5",
+      "from": "OUT",
+      "to": "A",
+      "direction": "forward",
+      "width": 2,
+      "cad_ref": {
+        "handle": "A3",
+        "entity_type": "LINE",
+        "layer": "WH_AISLE_FORWARD",
+        "segment_index": 0
+      }
+    }
+  ],
+  "ports": [
+    {
+      "id": "P-IN",
+      "type": "inbound",
+      "node": "IN",
+      "cad_ref": {
+        "handle": "B1",
+        "entity_type": "INSERT",
+        "layer": "WH_PORT",
+        "block_name": "WH_PORT"
+      }
+    },
+    {
+      "id": "P-OUT",
+      "type": "outbound",
+      "node": "OUT",
+      "cad_ref": {
+        "handle": "B2",
+        "entity_type": "INSERT",
+        "layer": "WH_PORT",
+        "block_name": "WH_PORT"
+      }
+    }
+  ],
+  "default_ports": {
+    "inbound": "P-IN",
+    "outbound": "P-OUT"
+  },
+  "slots": [
+    {
+      "slot_id": "C14-1-1",
+      "rack": "C14",
+      "column": 1,
+      "level": 1,
+      "node": "B",
+      "position": {
+        "x": -1.5,
+        "y": 6,
+        "z": 0
+      },
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.7
+      },
+      "cad_ref": {
+        "handle": "C1",
+        "entity_type": "INSERT",
+        "layer": "WH_SLOT",
+        "block_name": "WH_SLOT"
+      }
+    },
+    {
+      "slot_id": "C14-1-2",
+      "rack": "C14",
+      "column": 1,
+      "level": 2,
+      "node": "B",
+      "position": {
+        "x": -1.5,
+        "y": 6,
+        "z": 1.7
+      },
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.7
+      },
+      "cad_ref": {
+        "handle": "C2",
+        "entity_type": "INSERT",
+        "layer": "WH_SLOT",
+        "block_name": "WH_SLOT"
+      }
+    }
+  ],
+  "coordinate_system": "WCS",
+  "cad_source": {
+    "format": "DXF",
+    "file_name": "warehouse_example.dxf",
+    "acadver": "AC1032",
+    "insunits": 4,
+    "meters_per_unit": 0.001,
+    "space": "model"
+  }
+}

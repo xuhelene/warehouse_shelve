@@ -17,5 +17,9 @@
 !data/picking_path/**
 !data/sku.xlsx
 !data/warehouse_layout.json
+!data/货主清单.xlsx
+!data/货架.xlsx
+!config/
+!config/location_catalog.json
 **/__pycache__/
 **/*.pyc

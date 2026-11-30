@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>货位信息管理</title><link rel="stylesheet" href="/whshelve/static/slotting.css"></head>
+<body><nav><a href="/whshelve/">产品列表</a><span>/</span>货位信息管理</nav>
+<section class="card"><h1>货位信息管理</h1><p>维护仓库、货位与项目关系。上传客户货架表（第二行为表头）替换正常货位；E001临时货位及WH0302djhw不动货位始终保留，均不作为上架推荐目标。校验失败时保留原数据。</p>
+<label class="file-button">导入货架表<input id="file" type="file" accept=".xlsx"></label>
+<label>项目 <select id="project"><option value="">全部</option></select></label><p id="status" role="status"></p>
+<div class="table-wrap"><table><thead><tr><th>仓库编码</th><th>货位编号</th><th>项目名称</th><th>项目编码（原始值）</th><th>货位类型</th><th>出库规则</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<script src="/whshelve/static/locations.js?v=20261127-special"></script></body></html>

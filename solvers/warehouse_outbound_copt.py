@@ -41,7 +41,7 @@ def solve(inventory, orders, capacities, layout, flag, config):
         if not model.hasmipsol:
             stage["used_baseline"] = True
             return [baseline]
-        stage.update(objective=model.objval, best_bound=model.bestbnd, mip_gap=model.mipgap)
+        stage.update(objective=model.objval, best_bound=model.bestbnd, mip_gap=model.bestgap)
         chosen = [(i, j) for (i, j), arc in arcs.items() if arc.x > 0.5]
         successors = {i: j for i, j in chosen if i != -1}
         routes = []

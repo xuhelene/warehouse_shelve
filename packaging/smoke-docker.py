@@ -22,6 +22,10 @@ def main():
     for path in ["/", "/modules/slotting", "/modules/picking-path", "/settings",
                  "/warehouse-preview", "/static/warehouse-preview.js", "/openapi.json"]:
         call(path)
+    options = call("/api/warehouse/config-options")
+    call("/api/warehouse/config", options["selected"], method="PUT")
+    owners = call("/api/warehouse/owners")["rows"]
+    owner = next(row for row in owners if row["project_name"] == options["selected"]["erpName"])
     settings = call("/api/settings")
     assert all(settings[key]["backend"] == "heuristic" for key in ("slotting", "picking_path")), "Use a fresh heuristic test instance"
     for key in ("slotting", "picking_path"):
@@ -29,16 +33,20 @@ def main():
     for module in ("slotting", "picking-path"):
         for kind in ("inventory", "orders"):
             assert call(f"/api/{module}/inputs/{kind}/sample")["count"] > 0
-    row = dict(sku_id="A", name="A", owner_code="O", owner_name="O", warehouse_code="WH",
+    row = dict(sku_id=owner["sku_id"], name=owner["sku_name"], owner_code=owner["code"],
+               owner_name=owner["name"], warehouse_code=owner["warehouse_code"],
+               project_name=owner["project_name"], project_code=owner["project_code"],
                timestamp="2026-01-01", order_no="SO", base_quantity="10", base_unit="瓶",
                conversion_ratio="1", quantity="10", unit="箱", slot_id="C15-1-1",
                staging=False, available_base_quantity="10")
-    specs = [dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40")]
+    specs = [{"编码": owner["sku_id"], "货主id": owner["code"], "货品名称": owner["sku_name"],
+              "托含量": "40", "主单位": "瓶", "转换前单位1": "瓶", "转换比": "1", "转换后单位1": "箱"}]
     for module, inventory in [("slotting", []), ("picking-path", [row])]:
         result = call(f"/api/{module}/plan", dict(inventory=inventory, orders=[row], specs=specs))
         assert result["status"] == "feasible", result
         assert call("/api/warehouse/runs/" + result["run_id"]) == result
         call("/warehouse-results/" + result["run_id"])
+        assert call("/api/warehouse/runs/" + result["run_id"] + "/excel").startswith(b"PK")
         print(f"PASS {module}: {result['run_id']}")
     print("PASS pages, static assets, sample data, heuristic planning, saved results")
     if args.solvers:

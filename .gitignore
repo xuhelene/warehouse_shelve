@@ -24,6 +24,8 @@ dist/
 build/
 *.egg-info/
 results/
+/config/scopes/
+/config/settings_legacy_scope.json
 
 .DS_Store
 Thumbs.db

@@ -188,7 +188,8 @@ def test_two_sku_capacity_and_owner_combinations(cap_a, cap_b, qty_a, qty_b, own
     case["specs"] = [dict(编码="A", 所属客户="O", 托含量=str(cap_a)), dict(编码="B", 所属客户=owner, 托含量=str(cap_b))]
     result = execute(case)
     can_share = owner == "O" and qty_a + qty_b <= min(cap_a, cap_b)
-    assert [t["loaded_boxes"] for t in result["trips"]] == ([D(qty_a + qty_b)] if can_share else [D(qty_a), D(qty_b)])
+    assert sorted(t["loaded_boxes"] for t in result["trips"]) == sorted(
+        [D(qty_a + qty_b)] if can_share else [D(qty_a), D(qty_b)])
 
 
 @pytest.mark.parametrize("ratio,need", list(itertools.product([3, 6, 7], [1, 2, 5, 7, 40, 41, 119])))
@@ -321,7 +322,13 @@ def test_distance_against_small_exact_route_oracle(slots):
 
 def test_tiny_real_capacity_overflow_is_not_rounded_away():
     case = deepcopy(CASES[0])
+    case["expected"] = {}
     case.update(inventory=[row(qty=1), row(qty="0.0000000000000000000000000001")], orders=[row(qty=1)])
-    case["specs"] = [dict(编码="A", 所属客户="O", 托含量="1")]
-    with pytest.raises(ValueError, match="超过单托容量"):
-        execute(case)
+    case["specs"] = [dict(编码="A", 所属客户="O", 托含量="1", 主单位="瓶",
+                          转换前单位1="瓶", 转换后单位1="箱", 转换比="1")]
+    warnings = []
+    prepare(case["inventory"], case["orders"], case["specs"], WarehouseLayout(), "picking_path", warnings=warnings)
+    assert len(warnings) == 1 and "超过单托容量" in warnings[0]
+    result = execute(case)
+    assert result["status"] == "feasible"
+    assert sum(p["base_quantity"] for p in result["picks"]) == 1

@@ -2,6 +2,9 @@
   'use strict';
   const root=document.getElementById('turnover-settings')||document;
   const $=id=>root.querySelector('#'+id);
+  const context=window.settingsContext;
+  let busy=false;
+  if(context)root.querySelectorAll('button').forEach(button=>button.disabled=true);
   function render(data){
     $('rows').replaceChildren();
     if(data && data.rows.some(row=>!row.owner_code || row.movement_boxes==null)){
@@ -18,6 +21,10 @@
     }
   }
   async function request(url,options){
+    if(busy)return;
+    if(context&&!context.scope){$('status').textContent='请先选择组织、仓库和项目。';return;}
+    busy=true;context?.lock(true);
+    if(context)url+=context.query();
     root.querySelectorAll('button').forEach(button=>button.disabled=true);
     $('status').textContent='正在处理…';
     try{
@@ -25,7 +32,7 @@
       if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'请求参数无效');
       render(data);$('status').textContent=options?'更新成功，输入和结果已保存。':'读取完成。';
     }catch(error){$('status').textContent='处理失败：'+error.message;}
-    finally{root.querySelectorAll('button').forEach(button=>button.disabled=false);}
+    finally{busy=false;context?.lock(false);root.querySelectorAll('button').forEach(button=>button.disabled=false);}
   }
   $('sample').onclick=()=>request('/whshelve/api/sku-turnover/sample',{method:'POST'});
   $('update-form').onsubmit=event=>{
@@ -33,5 +40,7 @@
     if($('end-date').value)body.append('end_date',$('end-date').value);
     request('/whshelve/api/sku-turnover/update',{method:'POST',body});
   };
-  request('/whshelve/api/sku-turnover');
+  function load(){render(null);$('file').value='';$('end-date').value='';return request('/whshelve/api/sku-turnover');}
+  if(context){context.guards.push(()=>!busy);window.addEventListener('settings-scope-changed',load);context.ready.then(load);}
+  else load();
 })();

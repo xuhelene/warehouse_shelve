@@ -13,6 +13,35 @@ def _decimal(value):
     return Decimal(value.numerator) / Decimal(value.denominator)
 
 
+def _separate_full_pallets(rows, capacities):
+    """同一货位同SKU凑足整托时保留原始明细，整托独立直送。"""
+    grouped = defaultdict(list)
+    for row in rows:
+        grouped[row["slot_id"], row["sku_id"]].append(dict(row))
+    full, loose = [], []
+    for group in grouped.values():
+        first = group[0]
+        capacity = capacities[first["owner_code"], first["sku_id"]] * first["conversion_ratio"]
+        total = sum(row["base_quantity"] for row in group)
+        index = 0
+        while total >= capacity:
+            remaining, pallet = capacity, []
+            while remaining:
+                row = group[index]
+                take = min(remaining, row["base_quantity"])
+                if take:
+                    pallet.append({**row, "base_quantity": take, "boxes": take / row["conversion_ratio"]})
+                    row["base_quantity"] -= take
+                    remaining -= take
+                if not row["base_quantity"]:
+                    index += 1
+            full.append(pallet)
+            total -= capacity
+        loose.extend({**row, "boxes": row["base_quantity"] / row["conversion_ratio"]}
+                     for row in group[index:] if row["base_quantity"])
+    return full, loose
+
+
 def _route(rows, capacities, layout, task, distance, deadline=None, emit=False):
     """按任务序列推演取货、分托和卸货；搜索与输出共用同一容量规则。"""
     legs, picks, trips = [], [], []
@@ -86,15 +115,15 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
     slots = defaultdict(list)
     for index, row in enumerate(stock):
         row["inventory_index"] = index
-        if not row.get("staging") and row["base_quantity"] > 0:
+        if (not row.get("staging") or row.get("slot_id") == "E001") and not row.get("blocked") and row.get("slot_id") != "WH0302djhw" and row["base_quantity"] > 0:
             slots[row["slot_id"]].append(row)
     warnings = [f"现存混托货位{slot}不在第1层，按现存库存执行拣货；需另行移库处理"
                 for slot, rows in slots.items()
-                if len({r["sku_id"] for r in rows}) > 1 and layout.slots[slot]["level"] != 1]
+                if slot != "E001" and len({r["sku_id"] for r in rows}) > 1 and layout.slots[slot]["level"] != 1]
     # 混托不判满；其中各SKU均参与尾板优先选择。
     required_skus = {(r["owner_code"], r["sku_id"]) for r in orders}
-    tail = {slot: len({r["sku_id"] for r in rows}) > 1 or
-            sum(Fraction(r["base_quantity"]) / Fraction(r["conversion_ratio"]) for r in rows) < capacities[(rows[0]["owner_code"], rows[0]["sku_id"])]
+    tail = {slot: slot != "E001" and (len({r["sku_id"] for r in rows}) > 1 or
+            sum(Fraction(r["base_quantity"]) / Fraction(r["conversion_ratio"]) for r in rows) < capacities[(rows[0]["owner_code"], rows[0]["sku_id"])])
             for slot, rows in slots.items()
             if any((r["owner_code"], r["sku_id"]) in required_skus for r in rows)}
     order_owners = defaultdict(set)
@@ -108,7 +137,7 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
         sources = [r for rows in slots.values() for r in rows if r["owner_code"] == order["owner_code"] and r["sku_id"] == order["sku_id"]]
         if any(r["base_unit"] != order["base_unit"] or r["conversion_ratio"] != order["conversion_ratio"] for r in sources):
             raise ValueError(f"{order['sku_id']}库存与订单的单位换算不一致")
-        sources.sort(key=lambda r: (not tail[r["slot_id"]], r["timestamp"], layout.leg("STAGING", r["slot_id"])["distance"], r["slot_id"]))
+        sources.sort(key=lambda r: (r["slot_id"] == "E001", not tail[r["slot_id"]], r["timestamp"], layout.leg("STAGING", r["slot_id"])["distance"], r["slot_id"]))
         for row in sources:
             if monotonic() >= deadline:
                 raise TimeoutError("出库库存选择达到时间上限")
@@ -138,6 +167,14 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
     plans = []
     initial_distance = 0.
     for (task, owner), rows in tasks.items():
+        full, loose = _separate_full_pallets(rows, capacities)
+        for pallet in full:
+            baseline = _route(pallet, capacities, layout, task, distance, deadline, emit=True)
+            plans.append((task, pallet, None, baseline))
+            initial_distance += baseline["distance"]
+        rows = loose
+        if not rows:
+            continue
         initial = sorted(range(len(rows)), key=lambda i: (rows[i]["slot_id"], rows[i]["sku_id"], rows[i]["order_no"], i))
         baseline = _route([rows[i] for i in initial], capacities, layout, task, distance, deadline,
                           emit=route_optimizer is not None)
@@ -154,6 +191,9 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
         trips.extend(route["trips"])
 
     for task, rows, initial, baseline in plans:
+        if initial is None:
+            append_route(baseline)
+            continue
         if route_optimizer is not None:
             for route in route_optimizer(task, distance, baseline):
                 append_route(route)

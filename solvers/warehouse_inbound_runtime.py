@@ -7,7 +7,7 @@ from queue import Full, Queue
 from threading import Lock, Thread, get_ident
 from time import perf_counter
 
-from modules.slotting.inbound_objectives import ExactDistanceCache
+from modules.slotting.inbound_distance_cache import ScopedDistanceCaches
 from solvers import warehouse_inbound_copt as backend
 
 
@@ -40,7 +40,7 @@ class InboundCoptRuntime:
 
     def _loop(self):
         session = backend.CoptEnvironmentSession()
-        cache = ExactDistanceCache()
+        caches = ScopedDistanceCaches()
         try:
             while True:
                 item = self.queue.get()
@@ -51,7 +51,7 @@ class InboundCoptRuntime:
                     if not future.set_running_or_notify_cancel():
                         continue
                     try:
-                        result = context.run(self._execute, session, cache, args, queued_at)
+                        result = context.run(self._execute, session, caches, args, queued_at)
                     except BaseException as error:
                         future.set_exception(error)
                     else:
@@ -64,7 +64,11 @@ class InboundCoptRuntime:
             except Exception as error:
                 self.close_error = error
 
-    def _execute(self, session, cache, args, queued_at):
+    def _execute(self, session, caches, args, queued_at):
+        with caches.acquire() as cache:
+            return self._execute_cached(session, cache, args, queued_at)
+
+    def _execute_cached(self, session, cache, args, queued_at):
         wait = perf_counter() - queued_at
         inventory, orders, capacities, layout, grades, config = args
         try:

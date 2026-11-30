@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 from decimal import Decimal
+from io import BytesIO
 import json
 import math
 import re
@@ -9,17 +10,36 @@ from uuid import uuid4
 from zipfile import BadZipFile
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse, Response
+from openpyxl import Workbook
+from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
 from starlette.concurrency import run_in_threadpool
 
 from apps.warehouse_data import load_input, load_specs, number, prepare
 from core.algorithm_settings import read_settings
 from core.paths import resource_path, runtime_path
 from core.warehouse_layout import WarehouseLayout
+from core.location_catalog import read_catalog, save_catalog, validate_projects, project_scope, location_code
+from core.settings_scope import resolve_scope, use_scope, current_scope
 from modules.slotting import planning_service as inbound_service
 from modules.picking_path import planning_service as outbound_service
+from modules.picking_path.presentation import summarize_picks
 
 router = APIRouter(tags=["warehouse-planning"])
+
+
+@router.get("/api/warehouse/locations")
+def locations():
+    return read_catalog()
+
+
+@router.post("/api/warehouse/locations")
+async def upload_locations(file: UploadFile = File(...)):
+    try:
+        return await run_in_threadpool(save_catalog, await file.read())
+    except (ValueError, OSError, BadZipFile) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 def get_inventory_snapshot(request: dict) -> list[dict]:
@@ -93,16 +113,99 @@ def read_run(run_id: str):
     path = runtime_path(f"results/warehouse/{run_id}/result.json")
     if not path.exists():
         raise HTTPException(status_code=404, detail="任务不存在")
-    return json.loads(path.read_text(encoding="utf-8"))
+    result = json.loads(path.read_text(encoding="utf-8"))
+    if result.get("operation") == "picking_path":
+        result["pick_summary"] = summarize_picks(result.get("picks", []), within_trip=False)
+    return result
 
 
 @router.get("/warehouse-results/{run_id}")
 def result_page(run_id: str):
     read_run(run_id)
-    return FileResponse(resource_path("apps/static/warehouse-result.html"))
+    page = resource_path("apps/static/warehouse-result.html").read_text(encoding="utf-8")
+    page = page.replace('id="download" download',
+                        f'id="download" href="/whshelve/api/warehouse/runs/{run_id}/excel" download="{run_id}.xlsx"')
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/api/warehouse/runs/{run_id}/excel")
+def download_result_excel(run_id: str):
+    result = read_run(run_id)
+    fields = [("order_no", "关联单号"), ("owner_code", "货主"), ("sku_id", "SKU"),
+              ("name", "名称"), ("location_code", "货位"), ("level", "层"), ("timestamp", "入库时间"),
+              ("base_quantity", "主单位数量"), ("base_unit", "主单位"), ("boxes", "箱数"),
+              ("tail", "尾板"), ("mixed", "混托"), ("appended", "追加"),
+              ("grade", "周转等级"), ("trip", "送出口趟次"), ("project_name", "项目")]
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "入库分配明细" if result["operation"] == "slotting" else "出库拣货明细"
+    sheet.append([label for _, label in fields])
+    def sort_key(row):
+        return tuple(tuple((1, int(part)) if part.isdigit() else (0, part)
+                           for part in re.split(r"(\d+)", str(row.get(key) or "")))
+                     for key in ("order_no", "sku_id", "slot_id"))
+    details = result.get("assignments", []) if result["operation"] == "slotting" else result.get("pick_summary", [])
+    for row_index, row in enumerate(sorted(details, key=sort_key), 2):
+        for column, (key, _) in enumerate(fields, 1):
+            value = row.get(key)
+            if key == "location_code" and not value:
+                value = location_code(row.get("slot_id"))
+            value = ("是" if value else "否") if isinstance(value, bool) else "—" if value is None else value
+            if key in {"base_quantity", "boxes"} and value != "—":
+                value = float(value)
+            cell = sheet.cell(row_index, column, value)
+            if isinstance(value, str):
+                cell.data_type = "s"
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
+    for column, (_, label) in enumerate(fields, 1):
+        sheet.cell(1, column).font = Font(bold=True)
+        sheet.column_dimensions[get_column_letter(column)].width = 24 if label in {"名称", "入库时间", "关联单号"} else 16
+    if result.get("shortages"):
+        shortages = workbook.create_sheet("缺货明细")
+        columns = [("project_name", "项目"), ("order_no", "关联单号"), ("owner_code", "货主"), ("sku_code", "SKU"),
+                   ("sku_name", "名称"), ("requested_quantity", "需求主单位数量"),
+                   ("fulfilled_quantity", "已满足主单位数量"), ("shortage_quantity", "缺货主单位数量"), ("unit", "主单位")]
+        shortages.append([label for _, label in columns])
+        for row_index, row in enumerate(result["shortages"], 2):
+            for column, (key, _) in enumerate(columns, 1):
+                value = row.get(key, "")
+                if key.endswith("_quantity") and value != "":
+                    value = float(value)
+                cell = shortages.cell(row_index, column, value)
+                if isinstance(value, str):
+                    cell.data_type = "s"
+        shortages.freeze_panes = "A2"
+        shortages.auto_filter.ref = shortages.dimensions
+        for column, (_, label) in enumerate(columns, 1):
+            shortages.cell(1, column).font = Font(bold=True)
+            shortages.column_dimensions[get_column_letter(column)].width = 48 if label == "名称" else 24
+    output = BytesIO()
+    workbook.save(output)
+    return Response(output.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{run_id}.xlsx"'})
 
 
 def plan(operation, payload, *, output_root=None, settings=None):
+    if payload.get("settings_scope") and (not isinstance(payload["settings_scope"], dict)
+            or set(payload["settings_scope"]) != {"org_code", "warehouse_code", "project_code"}):
+        raise ValueError("配置组合格式无效，请指定组织、仓库和项目")
+    scope = resolve_scope(**payload["settings_scope"]) if payload.get("settings_scope") else resolve_scope()
+    orders = payload.get("orders", [])
+    if any(not str(r.get("project_name", "")).strip() for r in orders):
+        raise ValueError("订单缺少项目名称")
+    projects = {r["project_name"] for r in orders}
+    if len(projects) != 1:
+        raise ValueError("每次规划须指定唯一项目，请选择项目后分别规划")
+    project = next(iter(projects))
+    if scope["project_code"] not in {"ALL", project_scope(project)}:
+        raise ValueError("订单项目与所选项目不一致")
+    scope = {**scope, "project_code": project_scope(project)}
+    with use_scope(scope):
+        return _scoped_plan(operation, payload, output_root=output_root, settings=settings)
+
+
+def _scoped_plan(operation, payload, *, output_root=None, settings=None):
     if operation not in {"slotting", "picking_path"}:
         raise ValueError("未知任务")
     settings = settings or read_settings()
@@ -114,9 +217,10 @@ def plan(operation, payload, *, output_root=None, settings=None):
     folder = (output_root or runtime_path("results/warehouse")) / run_id
     folder.mkdir(parents=True)
     request = deepcopy(payload)
-    request.update(operation=operation, settings=settings, effective_solver_config=config)
+    request.update(operation=operation, settings=settings, settings_scope=current_scope(), effective_solver_config=config)
     (folder / "input.json").write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
     result = dict(run_id=run_id, operation=operation, status="failed", backend=config["backend"],
+                  settings_scope=current_scope(),
                   settings=settings, source=payload.get("source", "file_snapshot"), started_at=datetime.now(timezone.utc).isoformat(),
                   effective_solver_config=config,
                   shortages=[], unassigned=[], warnings=[], layer_weight=payload.get("layer_weight", 1))
@@ -138,12 +242,30 @@ def plan(operation, payload, *, output_root=None, settings=None):
         if not math.isfinite(weight):
             raise ValueError("层间距离权重数值过大")
         layout = WarehouseLayout(weight)
+        validate_projects(payload.get("inventory", []), payload.get("orders", []), layout)
+        project = payload["orders"][0]["project_name"]
+        # 同一任务只求解一个项目，其他项目库存保留在快照和结果中。
+        other_inventory = [r for r in payload.get("inventory", []) if r["project_name"] != project]
+        project_inventory = [r for r in payload.get("inventory", []) if r["project_name"] == project]
+        layout.slots = {s: info for s, info in layout.slots.items() if info.get("project_name") == project}
         specs = payload.get("specs")
         if specs is None:
             specs = load_specs()["rows"]
-        inventory, orders, capacities = prepare(payload.get("inventory", []), payload.get("orders", []), specs, layout, operation)
+        inventory_warnings = []
+        inventory, orders, capacities = prepare(project_inventory, payload.get("orders", []), specs, layout, operation,
+                                               warnings=inventory_warnings)
+        if payload.get("settings_scope") and any(r["warehouse_code"] != current_scope()["warehouse_code"] for r in inventory + orders):
+            raise ValueError("库存和订单仓库必须与所选配置仓库一致")
         task_service = inbound_service if operation == "slotting" else outbound_service
         result.update(task_service.plan(inventory, orders, capacities, layout, payload, config))
+        result.setdefault("warnings", []).extend(inventory_warnings)
+        result["project_name"] = project
+        result.setdefault("remaining_inventory", []).extend(other_inventory)
+        for field in ("assignments", "picks", "shortages", "unassigned", "legs", "trips"):
+            for row in result.get(field, []):
+                row.setdefault("project_name", project)
+                if row.get("slot_id"):
+                    row["location_code"] = location_code(row["slot_id"])
         if config["backend"] == "heuristic":
             result["warnings"].append("启发式为单线程；threads及mip_gap不生效，结果不保证全局最优。")
         result["layout"] = dict(slots=list(layout.slots.values()), nodes=layout.nodes,
@@ -154,6 +276,8 @@ def plan(operation, payload, *, output_root=None, settings=None):
             if hasattr(error, field):
                 result[field] = getattr(error, field)
     result["finished_at"] = datetime.now(timezone.utc).isoformat()
+    if operation == "picking_path":
+        result["pick_summary"] = summarize_picks(result.get("picks", []), within_trip=False)
     # Decimal保留为十进制字符串，避免把1瓶回写为1.002瓶。
     text = json.dumps(result, ensure_ascii=False, indent=2, default=lambda x: str(x) if isinstance(x, Decimal) else x)
     (folder / "result.json").write_text(text, encoding="utf-8")

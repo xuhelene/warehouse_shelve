@@ -1,0 +1,5283 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-001",
+      "slot_id": "C15-1-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-002",
+      "slot_id": "C15-2-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-003",
+      "slot_id": "C15-3-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-004",
+      "slot_id": "C15-4-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-005",
+      "slot_id": "C15-5-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-006",
+      "slot_id": "C15-6-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-007",
+      "slot_id": "C15-7-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-008",
+      "slot_id": "C15-8-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-009",
+      "slot_id": "C15-9-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-010",
+      "slot_id": "C15-10-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-011",
+      "slot_id": "C15-11-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-012",
+      "slot_id": "C15-12-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-013",
+      "slot_id": "C15-13-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-014",
+      "slot_id": "C15-14-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-015",
+      "slot_id": "C15-15-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-016",
+      "slot_id": "C15-16-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-017",
+      "slot_id": "C15-17-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-018",
+      "slot_id": "C15-18-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-019",
+      "slot_id": "C15-19-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-023",
+      "slot_id": "C15-23-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-024",
+      "slot_id": "C15-24-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-025",
+      "slot_id": "C15-25-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-026",
+      "slot_id": "C15-26-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-027",
+      "slot_id": "C15-27-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-028",
+      "slot_id": "C15-28-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-029",
+      "slot_id": "C15-29-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-030",
+      "slot_id": "C15-30-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-031",
+      "slot_id": "C15-31-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-032",
+      "slot_id": "C15-32-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-033",
+      "slot_id": "C15-33-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-034",
+      "slot_id": "C15-34-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-035",
+      "slot_id": "C15-35-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-036",
+      "slot_id": "C15-36-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-037",
+      "slot_id": "C15-37-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-038",
+      "slot_id": "C15-38-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-039",
+      "slot_id": "C15-39-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-040",
+      "slot_id": "C15-40-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-041",
+      "slot_id": "C15-41-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-042",
+      "slot_id": "C15-42-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-043",
+      "slot_id": "C15-43-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-044",
+      "slot_id": "C15-44-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-01-045",
+      "slot_id": "C15-45-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-001",
+      "slot_id": "C15-1-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-002",
+      "slot_id": "C15-2-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-003",
+      "slot_id": "C15-3-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-004",
+      "slot_id": "C15-4-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-005",
+      "slot_id": "C15-5-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-006",
+      "slot_id": "C15-6-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-007",
+      "slot_id": "C15-7-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-008",
+      "slot_id": "C15-8-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-009",
+      "slot_id": "C15-9-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-010",
+      "slot_id": "C15-10-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-011",
+      "slot_id": "C15-11-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-012",
+      "slot_id": "C15-12-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-013",
+      "slot_id": "C15-13-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-014",
+      "slot_id": "C15-14-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-015",
+      "slot_id": "C15-15-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-016",
+      "slot_id": "C15-16-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-017",
+      "slot_id": "C15-17-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-018",
+      "slot_id": "C15-18-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-019",
+      "slot_id": "C15-19-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-023",
+      "slot_id": "C15-23-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-024",
+      "slot_id": "C15-24-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-025",
+      "slot_id": "C15-25-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-026",
+      "slot_id": "C15-26-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-027",
+      "slot_id": "C15-27-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-028",
+      "slot_id": "C15-28-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-029",
+      "slot_id": "C15-29-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-030",
+      "slot_id": "C15-30-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-031",
+      "slot_id": "C15-31-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-032",
+      "slot_id": "C15-32-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-033",
+      "slot_id": "C15-33-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-034",
+      "slot_id": "C15-34-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-035",
+      "slot_id": "C15-35-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-036",
+      "slot_id": "C15-36-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-037",
+      "slot_id": "C15-37-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-038",
+      "slot_id": "C15-38-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-039",
+      "slot_id": "C15-39-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-040",
+      "slot_id": "C15-40-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-041",
+      "slot_id": "C15-41-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-042",
+      "slot_id": "C15-42-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-043",
+      "slot_id": "C15-43-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-044",
+      "slot_id": "C15-44-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-02-045",
+      "slot_id": "C15-45-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-001",
+      "slot_id": "C15-1-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-002",
+      "slot_id": "C15-2-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-003",
+      "slot_id": "C15-3-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-004",
+      "slot_id": "C15-4-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-005",
+      "slot_id": "C15-5-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-006",
+      "slot_id": "C15-6-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-007",
+      "slot_id": "C15-7-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-008",
+      "slot_id": "C15-8-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-009",
+      "slot_id": "C15-9-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-010",
+      "slot_id": "C15-10-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-011",
+      "slot_id": "C15-11-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-012",
+      "slot_id": "C15-12-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-013",
+      "slot_id": "C15-13-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-014",
+      "slot_id": "C15-14-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-015",
+      "slot_id": "C15-15-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-016",
+      "slot_id": "C15-16-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-017",
+      "slot_id": "C15-17-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-018",
+      "slot_id": "C15-18-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-019",
+      "slot_id": "C15-19-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-020",
+      "slot_id": "C15-20-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-021",
+      "slot_id": "C15-21-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-022",
+      "slot_id": "C15-22-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-023",
+      "slot_id": "C15-23-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-024",
+      "slot_id": "C15-24-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-025",
+      "slot_id": "C15-25-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-026",
+      "slot_id": "C15-26-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-027",
+      "slot_id": "C15-27-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-028",
+      "slot_id": "C15-28-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-029",
+      "slot_id": "C15-29-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-030",
+      "slot_id": "C15-30-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-031",
+      "slot_id": "C15-31-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-032",
+      "slot_id": "C15-32-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-033",
+      "slot_id": "C15-33-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-034",
+      "slot_id": "C15-34-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-035",
+      "slot_id": "C15-35-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-036",
+      "slot_id": "C15-36-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-037",
+      "slot_id": "C15-37-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-038",
+      "slot_id": "C15-38-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-039",
+      "slot_id": "C15-39-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-040",
+      "slot_id": "C15-40-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-041",
+      "slot_id": "C15-41-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-042",
+      "slot_id": "C15-42-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-043",
+      "slot_id": "C15-43-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-044",
+      "slot_id": "C15-44-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-03-045",
+      "slot_id": "C15-45-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-001",
+      "slot_id": "C15-1-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-002",
+      "slot_id": "C15-2-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-003",
+      "slot_id": "C15-3-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-004",
+      "slot_id": "C15-4-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-005",
+      "slot_id": "C15-5-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-006",
+      "slot_id": "C15-6-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-007",
+      "slot_id": "C15-7-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-008",
+      "slot_id": "C15-8-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-009",
+      "slot_id": "C15-9-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-010",
+      "slot_id": "C15-10-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-011",
+      "slot_id": "C15-11-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-012",
+      "slot_id": "C15-12-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-013",
+      "slot_id": "C15-13-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-014",
+      "slot_id": "C15-14-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-015",
+      "slot_id": "C15-15-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-016",
+      "slot_id": "C15-16-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-017",
+      "slot_id": "C15-17-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-018",
+      "slot_id": "C15-18-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-019",
+      "slot_id": "C15-19-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-020",
+      "slot_id": "C15-20-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-021",
+      "slot_id": "C15-21-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-022",
+      "slot_id": "C15-22-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-023",
+      "slot_id": "C15-23-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-024",
+      "slot_id": "C15-24-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-025",
+      "slot_id": "C15-25-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-026",
+      "slot_id": "C15-26-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-027",
+      "slot_id": "C15-27-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-028",
+      "slot_id": "C15-28-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-029",
+      "slot_id": "C15-29-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-030",
+      "slot_id": "C15-30-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-031",
+      "slot_id": "C15-31-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-032",
+      "slot_id": "C15-32-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-033",
+      "slot_id": "C15-33-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-034",
+      "slot_id": "C15-34-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-035",
+      "slot_id": "C15-35-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-036",
+      "slot_id": "C15-36-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-037",
+      "slot_id": "C15-37-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-038",
+      "slot_id": "C15-38-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-039",
+      "slot_id": "C15-39-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-040",
+      "slot_id": "C15-40-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-041",
+      "slot_id": "C15-41-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-042",
+      "slot_id": "C15-42-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-043",
+      "slot_id": "C15-43-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-044",
+      "slot_id": "C15-44-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-04-045",
+      "slot_id": "C15-45-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-001",
+      "slot_id": "C15-1-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-002",
+      "slot_id": "C15-2-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-003",
+      "slot_id": "C15-3-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-004",
+      "slot_id": "C15-4-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-005",
+      "slot_id": "C15-5-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-006",
+      "slot_id": "C15-6-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-007",
+      "slot_id": "C15-7-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-008",
+      "slot_id": "C15-8-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-009",
+      "slot_id": "C15-9-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-010",
+      "slot_id": "C15-10-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-011",
+      "slot_id": "C15-11-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-012",
+      "slot_id": "C15-12-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-013",
+      "slot_id": "C15-13-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-014",
+      "slot_id": "C15-14-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-015",
+      "slot_id": "C15-15-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-016",
+      "slot_id": "C15-16-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-017",
+      "slot_id": "C15-17-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-018",
+      "slot_id": "C15-18-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-019",
+      "slot_id": "C15-19-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-020",
+      "slot_id": "C15-20-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-021",
+      "slot_id": "C15-21-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-022",
+      "slot_id": "C15-22-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-023",
+      "slot_id": "C15-23-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-024",
+      "slot_id": "C15-24-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-025",
+      "slot_id": "C15-25-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-026",
+      "slot_id": "C15-26-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-027",
+      "slot_id": "C15-27-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-028",
+      "slot_id": "C15-28-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-029",
+      "slot_id": "C15-29-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-030",
+      "slot_id": "C15-30-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-031",
+      "slot_id": "C15-31-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-032",
+      "slot_id": "C15-32-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-033",
+      "slot_id": "C15-33-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-034",
+      "slot_id": "C15-34-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-035",
+      "slot_id": "C15-35-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-036",
+      "slot_id": "C15-36-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-037",
+      "slot_id": "C15-37-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-038",
+      "slot_id": "C15-38-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-039",
+      "slot_id": "C15-39-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-040",
+      "slot_id": "C15-40-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-041",
+      "slot_id": "C15-41-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-042",
+      "slot_id": "C15-42-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-043",
+      "slot_id": "C15-43-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-15-05-044",
+      "slot_id": "C15-44-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "12",
+      "location_code": "01406-03-C-15-05-045",
+      "slot_id": "C15-45-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-001",
+      "slot_id": "C16-1-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-002",
+      "slot_id": "C16-2-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-003",
+      "slot_id": "C16-3-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-004",
+      "slot_id": "C16-4-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-005",
+      "slot_id": "C16-5-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-006",
+      "slot_id": "C16-6-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-007",
+      "slot_id": "C16-7-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-008",
+      "slot_id": "C16-8-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-009",
+      "slot_id": "C16-9-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-010",
+      "slot_id": "C16-10-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-011",
+      "slot_id": "C16-11-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-012",
+      "slot_id": "C16-12-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-013",
+      "slot_id": "C16-13-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-014",
+      "slot_id": "C16-14-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-015",
+      "slot_id": "C16-15-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-016",
+      "slot_id": "C16-16-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-017",
+      "slot_id": "C16-17-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-018",
+      "slot_id": "C16-18-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-019",
+      "slot_id": "C16-19-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-023",
+      "slot_id": "C16-23-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-024",
+      "slot_id": "C16-24-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-025",
+      "slot_id": "C16-25-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-026",
+      "slot_id": "C16-26-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-027",
+      "slot_id": "C16-27-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-028",
+      "slot_id": "C16-28-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-029",
+      "slot_id": "C16-29-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-030",
+      "slot_id": "C16-30-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-031",
+      "slot_id": "C16-31-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-032",
+      "slot_id": "C16-32-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-033",
+      "slot_id": "C16-33-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-034",
+      "slot_id": "C16-34-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-035",
+      "slot_id": "C16-35-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-036",
+      "slot_id": "C16-36-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-037",
+      "slot_id": "C16-37-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-038",
+      "slot_id": "C16-38-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-039",
+      "slot_id": "C16-39-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-040",
+      "slot_id": "C16-40-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-041",
+      "slot_id": "C16-41-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-042",
+      "slot_id": "C16-42-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-043",
+      "slot_id": "C16-43-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-044",
+      "slot_id": "C16-44-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-01-045",
+      "slot_id": "C16-45-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-001",
+      "slot_id": "C16-1-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-002",
+      "slot_id": "C16-2-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-003",
+      "slot_id": "C16-3-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-004",
+      "slot_id": "C16-4-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-005",
+      "slot_id": "C16-5-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-006",
+      "slot_id": "C16-6-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-007",
+      "slot_id": "C16-7-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-008",
+      "slot_id": "C16-8-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-009",
+      "slot_id": "C16-9-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-010",
+      "slot_id": "C16-10-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-011",
+      "slot_id": "C16-11-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-012",
+      "slot_id": "C16-12-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-013",
+      "slot_id": "C16-13-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-014",
+      "slot_id": "C16-14-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-015",
+      "slot_id": "C16-15-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-016",
+      "slot_id": "C16-16-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-017",
+      "slot_id": "C16-17-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-018",
+      "slot_id": "C16-18-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-019",
+      "slot_id": "C16-19-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-023",
+      "slot_id": "C16-23-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-024",
+      "slot_id": "C16-24-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-025",
+      "slot_id": "C16-25-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-026",
+      "slot_id": "C16-26-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-027",
+      "slot_id": "C16-27-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-028",
+      "slot_id": "C16-28-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-029",
+      "slot_id": "C16-29-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-030",
+      "slot_id": "C16-30-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-031",
+      "slot_id": "C16-31-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-032",
+      "slot_id": "C16-32-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-033",
+      "slot_id": "C16-33-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-034",
+      "slot_id": "C16-34-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-035",
+      "slot_id": "C16-35-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-036",
+      "slot_id": "C16-36-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-037",
+      "slot_id": "C16-37-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-038",
+      "slot_id": "C16-38-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-039",
+      "slot_id": "C16-39-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-040",
+      "slot_id": "C16-40-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-041",
+      "slot_id": "C16-41-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-042",
+      "slot_id": "C16-42-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-043",
+      "slot_id": "C16-43-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-044",
+      "slot_id": "C16-44-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-02-045",
+      "slot_id": "C16-45-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-001",
+      "slot_id": "C16-1-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-002",
+      "slot_id": "C16-2-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-003",
+      "slot_id": "C16-3-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-004",
+      "slot_id": "C16-4-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-005",
+      "slot_id": "C16-5-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-006",
+      "slot_id": "C16-6-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-007",
+      "slot_id": "C16-7-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-008",
+      "slot_id": "C16-8-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-009",
+      "slot_id": "C16-9-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-010",
+      "slot_id": "C16-10-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-011",
+      "slot_id": "C16-11-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-012",
+      "slot_id": "C16-12-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-013",
+      "slot_id": "C16-13-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-014",
+      "slot_id": "C16-14-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-015",
+      "slot_id": "C16-15-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-016",
+      "slot_id": "C16-16-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-017",
+      "slot_id": "C16-17-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-018",
+      "slot_id": "C16-18-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-019",
+      "slot_id": "C16-19-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-020",
+      "slot_id": "C16-20-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-021",
+      "slot_id": "C16-21-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-022",
+      "slot_id": "C16-22-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-023",
+      "slot_id": "C16-23-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-024",
+      "slot_id": "C16-24-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-025",
+      "slot_id": "C16-25-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-026",
+      "slot_id": "C16-26-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-027",
+      "slot_id": "C16-27-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-028",
+      "slot_id": "C16-28-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-029",
+      "slot_id": "C16-29-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-030",
+      "slot_id": "C16-30-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-031",
+      "slot_id": "C16-31-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-032",
+      "slot_id": "C16-32-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-033",
+      "slot_id": "C16-33-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-034",
+      "slot_id": "C16-34-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-035",
+      "slot_id": "C16-35-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-036",
+      "slot_id": "C16-36-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-037",
+      "slot_id": "C16-37-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-038",
+      "slot_id": "C16-38-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-039",
+      "slot_id": "C16-39-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-040",
+      "slot_id": "C16-40-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-041",
+      "slot_id": "C16-41-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-042",
+      "slot_id": "C16-42-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-043",
+      "slot_id": "C16-43-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-044",
+      "slot_id": "C16-44-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-03-045",
+      "slot_id": "C16-45-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-001",
+      "slot_id": "C16-1-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-002",
+      "slot_id": "C16-2-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-003",
+      "slot_id": "C16-3-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-004",
+      "slot_id": "C16-4-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-005",
+      "slot_id": "C16-5-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-006",
+      "slot_id": "C16-6-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-007",
+      "slot_id": "C16-7-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-008",
+      "slot_id": "C16-8-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-009",
+      "slot_id": "C16-9-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-010",
+      "slot_id": "C16-10-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-011",
+      "slot_id": "C16-11-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-012",
+      "slot_id": "C16-12-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-013",
+      "slot_id": "C16-13-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-014",
+      "slot_id": "C16-14-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-015",
+      "slot_id": "C16-15-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-016",
+      "slot_id": "C16-16-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-017",
+      "slot_id": "C16-17-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-018",
+      "slot_id": "C16-18-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-019",
+      "slot_id": "C16-19-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-020",
+      "slot_id": "C16-20-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-021",
+      "slot_id": "C16-21-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-022",
+      "slot_id": "C16-22-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-023",
+      "slot_id": "C16-23-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-024",
+      "slot_id": "C16-24-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-025",
+      "slot_id": "C16-25-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-026",
+      "slot_id": "C16-26-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-027",
+      "slot_id": "C16-27-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-028",
+      "slot_id": "C16-28-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-029",
+      "slot_id": "C16-29-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-030",
+      "slot_id": "C16-30-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-031",
+      "slot_id": "C16-31-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-032",
+      "slot_id": "C16-32-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-033",
+      "slot_id": "C16-33-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-034",
+      "slot_id": "C16-34-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-035",
+      "slot_id": "C16-35-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-036",
+      "slot_id": "C16-36-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-037",
+      "slot_id": "C16-37-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-038",
+      "slot_id": "C16-38-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-039",
+      "slot_id": "C16-39-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-040",
+      "slot_id": "C16-40-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-041",
+      "slot_id": "C16-41-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-042",
+      "slot_id": "C16-42-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-043",
+      "slot_id": "C16-43-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-044",
+      "slot_id": "C16-44-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-04-045",
+      "slot_id": "C16-45-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-001",
+      "slot_id": "C16-1-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-002",
+      "slot_id": "C16-2-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-003",
+      "slot_id": "C16-3-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-004",
+      "slot_id": "C16-4-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-005",
+      "slot_id": "C16-5-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-006",
+      "slot_id": "C16-6-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-007",
+      "slot_id": "C16-7-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-008",
+      "slot_id": "C16-8-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-009",
+      "slot_id": "C16-9-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-010",
+      "slot_id": "C16-10-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-011",
+      "slot_id": "C16-11-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-012",
+      "slot_id": "C16-12-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-013",
+      "slot_id": "C16-13-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-014",
+      "slot_id": "C16-14-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-015",
+      "slot_id": "C16-15-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-016",
+      "slot_id": "C16-16-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-017",
+      "slot_id": "C16-17-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-018",
+      "slot_id": "C16-18-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-019",
+      "slot_id": "C16-19-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-020",
+      "slot_id": "C16-20-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-021",
+      "slot_id": "C16-21-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-022",
+      "slot_id": "C16-22-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-023",
+      "slot_id": "C16-23-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-024",
+      "slot_id": "C16-24-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-025",
+      "slot_id": "C16-25-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-026",
+      "slot_id": "C16-26-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-027",
+      "slot_id": "C16-27-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-028",
+      "slot_id": "C16-28-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-029",
+      "slot_id": "C16-29-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-030",
+      "slot_id": "C16-30-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-031",
+      "slot_id": "C16-31-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-032",
+      "slot_id": "C16-32-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-033",
+      "slot_id": "C16-33-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-034",
+      "slot_id": "C16-34-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-035",
+      "slot_id": "C16-35-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-036",
+      "slot_id": "C16-36-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-037",
+      "slot_id": "C16-37-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-038",
+      "slot_id": "C16-38-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-039",
+      "slot_id": "C16-39-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-040",
+      "slot_id": "C16-40-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-041",
+      "slot_id": "C16-41-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-042",
+      "slot_id": "C16-42-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-043",
+      "slot_id": "C16-43-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-044",
+      "slot_id": "C16-44-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "泸州荆楚项目",
+      "project_code": "",
+      "location_code": "01406-03-C-16-05-045",
+      "slot_id": "C16-45-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-001",
+      "slot_id": "C14-1-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-002",
+      "slot_id": "C14-2-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-003",
+      "slot_id": "C14-3-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-004",
+      "slot_id": "C14-4-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-005",
+      "slot_id": "C14-5-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-006",
+      "slot_id": "C14-6-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-007",
+      "slot_id": "C14-7-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-008",
+      "slot_id": "C14-8-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-009",
+      "slot_id": "C14-9-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-010",
+      "slot_id": "C14-10-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-011",
+      "slot_id": "C14-11-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-012",
+      "slot_id": "C14-12-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-013",
+      "slot_id": "C14-13-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-014",
+      "slot_id": "C14-14-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-015",
+      "slot_id": "C14-15-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-016",
+      "slot_id": "C14-16-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-017",
+      "slot_id": "C14-17-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-018",
+      "slot_id": "C14-18-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-019",
+      "slot_id": "C14-19-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-023",
+      "slot_id": "C14-23-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-024",
+      "slot_id": "C14-24-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-025",
+      "slot_id": "C14-25-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-026",
+      "slot_id": "C14-26-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-027",
+      "slot_id": "C14-27-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-028",
+      "slot_id": "C14-28-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-029",
+      "slot_id": "C14-29-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-030",
+      "slot_id": "C14-30-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-031",
+      "slot_id": "C14-31-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-032",
+      "slot_id": "C14-32-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-033",
+      "slot_id": "C14-33-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-034",
+      "slot_id": "C14-34-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-035",
+      "slot_id": "C14-35-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-036",
+      "slot_id": "C14-36-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-037",
+      "slot_id": "C14-37-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-038",
+      "slot_id": "C14-38-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-039",
+      "slot_id": "C14-39-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-040",
+      "slot_id": "C14-40-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-041",
+      "slot_id": "C14-41-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-042",
+      "slot_id": "C14-42-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-043",
+      "slot_id": "C14-43-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-044",
+      "slot_id": "C14-44-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-01-045",
+      "slot_id": "C14-45-1",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-001",
+      "slot_id": "C14-1-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-002",
+      "slot_id": "C14-2-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-003",
+      "slot_id": "C14-3-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-004",
+      "slot_id": "C14-4-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-005",
+      "slot_id": "C14-5-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-006",
+      "slot_id": "C14-6-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-007",
+      "slot_id": "C14-7-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-008",
+      "slot_id": "C14-8-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-009",
+      "slot_id": "C14-9-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-010",
+      "slot_id": "C14-10-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-011",
+      "slot_id": "C14-11-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-012",
+      "slot_id": "C14-12-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-013",
+      "slot_id": "C14-13-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-014",
+      "slot_id": "C14-14-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-015",
+      "slot_id": "C14-15-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-016",
+      "slot_id": "C14-16-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-017",
+      "slot_id": "C14-17-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-018",
+      "slot_id": "C14-18-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-019",
+      "slot_id": "C14-19-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-023",
+      "slot_id": "C14-23-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-024",
+      "slot_id": "C14-24-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-025",
+      "slot_id": "C14-25-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-026",
+      "slot_id": "C14-26-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-027",
+      "slot_id": "C14-27-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-028",
+      "slot_id": "C14-28-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-029",
+      "slot_id": "C14-29-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-030",
+      "slot_id": "C14-30-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-031",
+      "slot_id": "C14-31-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-032",
+      "slot_id": "C14-32-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-033",
+      "slot_id": "C14-33-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-034",
+      "slot_id": "C14-34-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-035",
+      "slot_id": "C14-35-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-036",
+      "slot_id": "C14-36-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-037",
+      "slot_id": "C14-37-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-038",
+      "slot_id": "C14-38-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-039",
+      "slot_id": "C14-39-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-040",
+      "slot_id": "C14-40-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-041",
+      "slot_id": "C14-41-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-042",
+      "slot_id": "C14-42-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-043",
+      "slot_id": "C14-43-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-044",
+      "slot_id": "C14-44-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-02-045",
+      "slot_id": "C14-45-2",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-001",
+      "slot_id": "C14-1-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-002",
+      "slot_id": "C14-2-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-003",
+      "slot_id": "C14-3-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-004",
+      "slot_id": "C14-4-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-005",
+      "slot_id": "C14-5-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-006",
+      "slot_id": "C14-6-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-007",
+      "slot_id": "C14-7-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-008",
+      "slot_id": "C14-8-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-009",
+      "slot_id": "C14-9-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-010",
+      "slot_id": "C14-10-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-011",
+      "slot_id": "C14-11-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-012",
+      "slot_id": "C14-12-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-013",
+      "slot_id": "C14-13-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-014",
+      "slot_id": "C14-14-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-015",
+      "slot_id": "C14-15-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-016",
+      "slot_id": "C14-16-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-017",
+      "slot_id": "C14-17-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-018",
+      "slot_id": "C14-18-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-019",
+      "slot_id": "C14-19-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-020",
+      "slot_id": "C14-20-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-021",
+      "slot_id": "C14-21-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-022",
+      "slot_id": "C14-22-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-023",
+      "slot_id": "C14-23-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-024",
+      "slot_id": "C14-24-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-025",
+      "slot_id": "C14-25-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-026",
+      "slot_id": "C14-26-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-027",
+      "slot_id": "C14-27-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-028",
+      "slot_id": "C14-28-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-029",
+      "slot_id": "C14-29-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-030",
+      "slot_id": "C14-30-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-031",
+      "slot_id": "C14-31-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-032",
+      "slot_id": "C14-32-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-033",
+      "slot_id": "C14-33-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-034",
+      "slot_id": "C14-34-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-035",
+      "slot_id": "C14-35-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-036",
+      "slot_id": "C14-36-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-037",
+      "slot_id": "C14-37-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-038",
+      "slot_id": "C14-38-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-039",
+      "slot_id": "C14-39-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-040",
+      "slot_id": "C14-40-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-041",
+      "slot_id": "C14-41-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-042",
+      "slot_id": "C14-42-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-043",
+      "slot_id": "C14-43-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-044",
+      "slot_id": "C14-44-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-03-045",
+      "slot_id": "C14-45-3",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-001",
+      "slot_id": "C14-1-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-002",
+      "slot_id": "C14-2-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-003",
+      "slot_id": "C14-3-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-004",
+      "slot_id": "C14-4-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-005",
+      "slot_id": "C14-5-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-006",
+      "slot_id": "C14-6-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-007",
+      "slot_id": "C14-7-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-008",
+      "slot_id": "C14-8-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-009",
+      "slot_id": "C14-9-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-010",
+      "slot_id": "C14-10-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-011",
+      "slot_id": "C14-11-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-012",
+      "slot_id": "C14-12-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-013",
+      "slot_id": "C14-13-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-014",
+      "slot_id": "C14-14-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-015",
+      "slot_id": "C14-15-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-016",
+      "slot_id": "C14-16-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-017",
+      "slot_id": "C14-17-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-018",
+      "slot_id": "C14-18-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-019",
+      "slot_id": "C14-19-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-020",
+      "slot_id": "C14-20-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-021",
+      "slot_id": "C14-21-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-022",
+      "slot_id": "C14-22-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-023",
+      "slot_id": "C14-23-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-024",
+      "slot_id": "C14-24-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-025",
+      "slot_id": "C14-25-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-026",
+      "slot_id": "C14-26-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-027",
+      "slot_id": "C14-27-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-028",
+      "slot_id": "C14-28-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-029",
+      "slot_id": "C14-29-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-030",
+      "slot_id": "C14-30-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-031",
+      "slot_id": "C14-31-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-032",
+      "slot_id": "C14-32-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-033",
+      "slot_id": "C14-33-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-034",
+      "slot_id": "C14-34-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-035",
+      "slot_id": "C14-35-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-036",
+      "slot_id": "C14-36-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-037",
+      "slot_id": "C14-37-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-038",
+      "slot_id": "C14-38-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-039",
+      "slot_id": "C14-39-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-040",
+      "slot_id": "C14-40-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-041",
+      "slot_id": "C14-41-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-042",
+      "slot_id": "C14-42-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-043",
+      "slot_id": "C14-43-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-044",
+      "slot_id": "C14-44-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-04-045",
+      "slot_id": "C14-45-4",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-001",
+      "slot_id": "C14-1-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-002",
+      "slot_id": "C14-2-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-003",
+      "slot_id": "C14-3-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-004",
+      "slot_id": "C14-4-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-005",
+      "slot_id": "C14-5-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-006",
+      "slot_id": "C14-6-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-007",
+      "slot_id": "C14-7-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-008",
+      "slot_id": "C14-8-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-009",
+      "slot_id": "C14-9-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-010",
+      "slot_id": "C14-10-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-011",
+      "slot_id": "C14-11-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-012",
+      "slot_id": "C14-12-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-013",
+      "slot_id": "C14-13-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-014",
+      "slot_id": "C14-14-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-015",
+      "slot_id": "C14-15-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-016",
+      "slot_id": "C14-16-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-017",
+      "slot_id": "C14-17-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-018",
+      "slot_id": "C14-18-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-019",
+      "slot_id": "C14-19-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-020",
+      "slot_id": "C14-20-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-021",
+      "slot_id": "C14-21-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-022",
+      "slot_id": "C14-22-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-023",
+      "slot_id": "C14-23-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-024",
+      "slot_id": "C14-24-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-025",
+      "slot_id": "C14-25-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-026",
+      "slot_id": "C14-26-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-027",
+      "slot_id": "C14-27-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-028",
+      "slot_id": "C14-28-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-029",
+      "slot_id": "C14-29-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-030",
+      "slot_id": "C14-30-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-031",
+      "slot_id": "C14-31-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-032",
+      "slot_id": "C14-32-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-033",
+      "slot_id": "C14-33-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-034",
+      "slot_id": "C14-34-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-035",
+      "slot_id": "C14-35-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-036",
+      "slot_id": "C14-36-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-037",
+      "slot_id": "C14-37-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-038",
+      "slot_id": "C14-38-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-039",
+      "slot_id": "C14-39-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-040",
+      "slot_id": "C14-40-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-041",
+      "slot_id": "C14-41-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-042",
+      "slot_id": "C14-42-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-043",
+      "slot_id": "C14-43-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-044",
+      "slot_id": "C14-44-5",
+      "location_type": "normal"
+    },
+    {
+      "warehouse_code": "WH01",
+      "project_name": "老窖城配项目",
+      "project_code": "",
+      "location_code": "01406-03-C-14-05-045",
+      "slot_id": "C14-45-5",
+      "location_type": "normal"
+    }
+  ],
+  "special_locations": [
+    {
+      "warehouse_code": "WH01",
+      "location_code": "E001",
+      "slot_id": "E001",
+      "project_name": "",
+      "project_code": "",
+      "location_type": "temporary",
+      "inbound_allowed": false,
+      "outbound_allowed": true
+    },
+    {
+      "warehouse_code": "WH01",
+      "location_code": "WH0302djhw",
+      "slot_id": "WH0302djhw",
+      "project_name": "",
+      "project_code": "",
+      "location_type": "blocked",
+      "inbound_allowed": false,
+      "outbound_allowed": false
+    }
+  ]
+}

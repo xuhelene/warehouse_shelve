@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.paths import runtime_path
+from core.settings_scope import scoped_path
 
 
 class SolverSettings(BaseModel):
@@ -19,12 +20,16 @@ class SolverSettings(BaseModel):
     mip_gap: float = Field(default=0.005, ge=0, le=1)
 
 
+class PickingSettings(SolverSettings):
+    heuristic_algorithm: Literal["VNS", "ALNS"] = "VNS"
+
+
 class SettingsDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int = Field(default=0, ge=0)
     updated_at: str | None = None
     slotting: SolverSettings = Field(default_factory=lambda: SolverSettings(time_limit_s=10, threads=1))
-    picking_path: SolverSettings = Field(default_factory=SolverSettings)
+    picking_path: PickingSettings = Field(default_factory=PickingSettings)
 
 
 _lock = threading.Lock()
@@ -40,7 +45,7 @@ def _read(path: Path) -> SettingsDocument:
 
 
 def read_settings(path: Path | None = None) -> dict:
-    path = path or runtime_path("config/algorithm_config.json")
+    path = path or scoped_path("config/algorithm_config.json", runtime_path("config/algorithm_config.json"))
     with _lock:
         return {**_read(path).model_dump(), "persisted": path.exists(), "planning_connected": True}
 
@@ -48,10 +53,11 @@ def read_settings(path: Path | None = None) -> dict:
 def save_settings(module: str, values: SolverSettings, path: Path | None = None) -> dict:
     if module not in {"slotting", "picking_path"}:
         raise ValueError("未知算法模块")
-    path = path or runtime_path("config/algorithm_config.json")
+    path = path or scoped_path("config/algorithm_config.json", runtime_path("config/algorithm_config.json"))
     with _lock:
         document = _read(path)
-        setattr(document, module, SolverSettings.model_validate(values.model_dump()))
+        model = PickingSettings if module == "picking_path" else SolverSettings
+        setattr(document, module, model.model_validate(values.model_dump()))
         document.version += 1
         document.updated_at = datetime.now(timezone.utc).isoformat()
         path.parent.mkdir(parents=True, exist_ok=True)
