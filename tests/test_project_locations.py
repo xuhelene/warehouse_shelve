@@ -154,7 +154,7 @@ def test_real_inbound_solver_stays_with_project(tmp_path,monkeypatch,backend,pro
     monkeypatch.setattr(catalog,"read_catalog",lambda:dict(rows=rows))
     payload=request(project)
     payload["inventory"]=[]
-    payload["orders"][0]["base_quantity"]="40"
+    payload["orders"][0].update(base_quantity="40",quantity="40")
     result=service.plan("slotting",payload,output_root=tmp_path,settings=document)
     if backend=="copt" and "LICENSE" in result.get("message", ""):
         pytest.skip("本机COPT许可证不可用，候选隔离另有入口测试覆盖")

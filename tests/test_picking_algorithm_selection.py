@@ -17,6 +17,7 @@ def test_saved_algorithm_is_used_and_recorded(tmp_path, monkeypatch, algorithm):
     monkeypatch.setattr(settings_api, "save_settings", lambda module, values: save_settings(module, values, path))
     monkeypatch.setattr(warehouse_service, "read_settings", lambda: read_settings(path))
     monkeypatch.setattr(warehouse_service, "runtime_path", lambda name: tmp_path / name)
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
     app = FastAPI()
     app.include_router(settings_api.router)
     app.include_router(warehouse_service.router)

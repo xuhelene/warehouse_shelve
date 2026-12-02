@@ -128,7 +128,13 @@ def test_http_lifecycle_and_saved_results(engine, monkeypatch, tmp_path):
     from tools.generate_inbound_test_data import scenarios
     import json
     monkeypatch.setattr(service, "runtime_path", lambda name: tmp_path / name)
-    monkeypatch.setattr(service, "resolve_scope", lambda **kwargs: None)
+    # 1.1：规划须限定仓库与唯一项目；配置读写隔离到临时目录。
+    monkeypatch.setattr(service, "resolve_scope", lambda **kwargs: dict(org_code="12", warehouse_code="WH01", project_code="ALL"))
+    monkeypatch.setattr(settings_scope, "runtime_path", lambda name: tmp_path / name)
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
+    payload = scenarios()[0]
+    for row in payload["inventory"] + payload["orders"]:
+        row.update(warehouse_code="WH01", project_name="老窖城配项目")
     monkeypatch.setattr(settings_scope, "migrate_legacy", lambda *args: None)
     monkeypatch.setattr(sku_turnover, "read_latest", lambda: None)
     monkeypatch.setattr(service, "read_settings", lambda: dict(slotting=dict(backend="copt", time_limit_s=10, threads=1, mip_gap=0)))
@@ -140,7 +146,7 @@ def test_http_lifecycle_and_saved_results(engine, monkeypatch, tmp_path):
     try:
         with TestClient(app) as client:
             for reused in (False, True):
-                response = client.post("/api/slotting/plan", json=scenarios()[0])
+                response = client.post("/api/slotting/plan", json=payload)
                 assert response.status_code == 200
                 result = response.json()
                 assert result["status"] == "feasible"

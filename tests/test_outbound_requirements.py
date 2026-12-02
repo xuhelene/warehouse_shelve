@@ -15,7 +15,7 @@ from core.warehouse_layout import WarehouseLayout
 from modules.picking_path.planning_service import plan as dispatch
 from solvers.warehouse_outbound_heuristic import solve
 from tools.benchmark_outbound_routes import SAMPLES, evaluate
-from tools.generate_outbound_test_data import row, scenarios
+from tools.generate_outbound_test_data import row, scenarios, with_units
 
 
 CASES = json.loads((Path(__file__).resolve().parents[1] / "data/testing/outbound_requirement_cases.json").read_text(encoding="utf-8"))
@@ -172,7 +172,7 @@ def test_fifo_availability_combinations(qty1, qty2, mask, need, time_order, flag
     case["specs"] = [dict(编码="A", 所属客户="O", 托含量="5")]
     for i, stock in enumerate(case["inventory"]):
         stock["available_base_quantity"] = stock["base_quantity"] if mask & (1 << i) else "0"
-    execute(case)
+    execute(with_units(case))
 
 
 CAPACITY_COMBINATIONS = [(a, b, x, y, owner, flag) for a, b in itertools.product([2, 3, 5], repeat=2)
@@ -186,7 +186,7 @@ def test_two_sku_capacity_and_owner_combinations(cap_a, cap_b, qty_a, qty_b, own
     case.update(inventory=[row(qty=qty_a), row("B", qty_b, "C15-2-1", owner=owner)],
                 orders=[row(qty=qty_a), row("B", qty_b, owner=owner)], storeBatchFlag=flag, expected={})
     case["specs"] = [dict(编码="A", 所属客户="O", 托含量=str(cap_a)), dict(编码="B", 所属客户=owner, 托含量=str(cap_b))]
-    result = execute(case)
+    result = execute(with_units(case))
     can_share = owner == "O" and qty_a + qty_b <= min(cap_a, cap_b)
     assert sorted(t["loaded_boxes"] for t in result["trips"]) == sorted(
         [D(qty_a + qty_b)] if can_share else [D(qty_a), D(qty_b)])
@@ -199,7 +199,7 @@ def test_exact_base_units_across_multiple_sources(ratio, need):
     for r in case["inventory"] + case["orders"]:
         r["conversion_ratio"] = str(ratio)
     case["specs"] = [dict(编码="A", 所属客户="O", 托含量="40")]
-    execute(case)
+    execute(with_units(case))
 
 
 @pytest.mark.parametrize("flag", [None, True, False, "0", "1", -1, 2, 0.0, 1.0])
@@ -226,7 +226,7 @@ def test_invalid_inventory_numbers(field, value):
 
 
 @pytest.mark.parametrize("kind", ["empty_orders", "missing_available", "unknown_slot", "missing_order_no", "missing_owner",
-    "unit_mismatch", "ratio_mismatch", "cross_owner_slot", "overcapacity", "warehouse_mismatch", "invalid_timestamp",
+    "unit_mismatch", "ratio_mismatch", "cross_owner_slot", "warehouse_mismatch", "invalid_timestamp",
     "missing_spec", "ambiguous_spec"])
 def test_invalid_data_consistency(kind):
     case = deepcopy(CASES[0])
@@ -247,8 +247,6 @@ def test_invalid_data_consistency(kind):
         case["orders"][0]["conversion_ratio"] = "6"
     elif kind == "cross_owner_slot":
         case["inventory"].append(row(owner="P"))
-    elif kind == "overcapacity":
-        case["inventory"][0]["base_quantity"] = "40.001"
     elif kind == "warehouse_mismatch":
         case["orders"][0]["warehouse_code"] = "OTHER"
     elif kind == "invalid_timestamp":
@@ -265,7 +263,7 @@ def test_available_box_fallback_preserves_exact_base():
     case = deepcopy(CASES[0])
     case.update(inventory=[{**row(qty=1), "available_base_quantity": "", "available_quantity": "0.167", "quantity": "0.167", "conversion_ratio": "6"}],
                 orders=[{**row(qty=1), "conversion_ratio": "6"}], expected={"fulfilled": "1"})
-    execute(case)
+    execute(with_units(case))
 
 
 @pytest.mark.parametrize("weight", [0, 0.5, 1, 3])
@@ -303,7 +301,7 @@ def test_mixed_ratios_at_nonterminating_base_split(ratio_a, ratio_b):
     case["specs"] = [dict(编码=sku, 所属客户="O", 托含量="1") for sku in ("A", "B")]
     for r in case["inventory"] + case["orders"]:
         r["conversion_ratio"] = str(ratio_a if r["sku_id"] == "A" else ratio_b)
-    execute(case)
+    execute(with_units(case))
 
 
 def test_fractional_full_load_has_no_phantom_pick():

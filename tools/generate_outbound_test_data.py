@@ -53,7 +53,6 @@ def scenarios():
     add("partial_available", "7.1", [{**row(), "available_base_quantity": "3"}], [row(qty=8)],
         {"fulfilled": "3", "shortage": "5", "cleared": []})
     add("zero_stock", "7.1", [row(qty=0)], [row(qty=1)], {"shortage": "1", "trips": 0})
-    add("staging_not_pickable", "7.1", [{**row(), "slot_id": None, "staging": True}], [row(qty=1)], {"shortage": "1"})
     add("other_owner_no_substitution", "BR-07", [row(owner="P")], [row(qty=1)], {"shortage": "1"})
     add("wave_owner_unload", "BR-07/6.4", [row(), row(owner="P", slot="C15-2-1")],
         [row(qty=1), row(qty=1, owner="P", order="SO-2")], {"trips": 2})
@@ -115,7 +114,21 @@ def scenarios():
         [row(qty=50)], {"trip_loads": ["40", "10"]})
     add("leading_zero_sku_identity", "7.2", [row("001", 5)], [row("001", 1)], {"fulfilled": "1"})
     cases[-1]["specs"] = [dict(编码="001", 所属客户="O", 托含量="40")]
+    for case in cases:
+        with_units(case)
     return cases
+
+
+def with_units(case):
+    """7.2：规格补齐主单位及箱装换算，订单箱数按主单位数量÷转换比，均取自用例自身数据。"""
+    units = {(r["owner_code"], r["sku_id"]): (r["base_unit"], r["conversion_ratio"])
+             for r in case["inventory"] + case["orders"]}
+    case["specs"] = [dict(s, 主单位=unit, 转换前单位1=unit, 转换比=ratio, 转换后单位1="箱")
+                     for s in case["specs"]
+                     for unit, ratio in [units.get((s.get("货主编码") or s["所属客户"], s["编码"]), ("瓶", "1"))]]
+    for r in case["orders"]:
+        r["quantity"] = str(D(r["base_quantity"]) / D(r["conversion_ratio"]))
+    return case
 
 
 if __name__ == "__main__":

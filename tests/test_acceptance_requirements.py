@@ -207,7 +207,6 @@ def test_in08_missing_pallet_capacity_stops_with_sku_list(env):
     assert not result.get("assignments")
 
 
-@pytest.mark.xfail(strict=True, reason="待确认缺陷：SKU规格中完全没有该SKU时，提示为单位换算错误而非7.4约定的维护提示")
 def test_in08b_sku_absent_from_master_data_uses_same_prompt(env):
     result = run(env, "slotting", [], [item("X")], {("O", "A"): 40})
     assert result["status"] == "failed"

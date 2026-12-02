@@ -12,7 +12,11 @@ const vm = require('vm');
   const tabs = ['slotting', 'picking_path'].map(module => ({id: module, dataset: {module}, setAttribute() {}}));
   const initial = {backend: 'heuristic', time_limit_s: 60, threads: 8, mip_gap: 0.005};
   const data = {slotting: {...initial}, picking_path: {...initial, heuristic_algorithm: 'VNS'}};
+  // settings.js 依赖设置页的组织/仓库/项目上下文（settings-context.js）。
+  const window = {addEventListener() {},
+    settingsContext: {guards: [], lock() {}, query: () => '', ready: Promise.resolve()}};
   vm.runInNewContext(fs.readFileSync('apps/static/settings.js', 'utf8'), {
+    window,
     document: {querySelector: selector => get(selector.split('#').at(-1)), querySelectorAll: () => tabs},
     fetch: async (url, request) => {
       if (request) data[url.split('/').at(-1)] = JSON.parse(request.body);

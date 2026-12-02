@@ -10,6 +10,9 @@ from apps.warehouse_data import load_specs, prepare
 from solvers.warehouse_inbound_heuristic import solve as inbound
 from solvers.warehouse_outbound_heuristic import solve as outbound
 
+# 7.2：SKU规格须提供主单位及箱装换算。
+UNITS = dict(主单位="瓶", 转换前单位1="瓶", 转换比="1", 转换后单位1="箱")
+
 
 def row(sku="A", qty=10, slot="C15-1-1", owner="O", timestamp="2026-01-01", order="SO"):
     return dict(sku_id=sku, name=sku, owner_code=owner, owner_name=owner, warehouse_code="WH",
@@ -21,7 +24,9 @@ def row(sku="A", qty=10, slot="C15-1-1", owner="O", timestamp="2026-01-01", orde
 def prepared_inputs(inventory, orders, caps=None):
     layout = WarehouseLayout()
     caps = caps or {"A": 40, "B": 60}
-    specs = [dict(编码=sku, 所属客户=owner, 货品名称=sku, 托含量=str(cap)) for owner in ("O", "P") for sku, cap in caps.items()]
+    ratios = {r["sku_id"]: r["conversion_ratio"] for r in inventory + orders}
+    specs = [dict(编码=sku, 所属客户=owner, 货品名称=sku, 托含量=str(cap), **UNITS | dict(转换比=ratios.get(sku, "1")))
+             for owner in ("O", "P") for sku, cap in caps.items()]
     inv, demand, capacities = prepare(inventory, orders, specs, layout, "picking_path")
     return inv, demand, capacities, layout
 
@@ -32,7 +37,7 @@ def pick(inventory, orders, caps=None, flag=1):
 
 
 def test_inbound_only_requires_master_data_for_current_orders():
-    specs = [dict(编码="A", 所属客户="O", 托含量="40")]
+    specs = [dict(编码="A", 所属客户="O", 托含量="40", **UNITS)]
     layout = WarehouseLayout()
     inv, orders, caps = prepare([row(sku="UNRELATED")], [row()], specs, layout, "slotting")
     result = inbound(inv, orders, caps, layout, {}, monotonic() + 10)
@@ -44,7 +49,7 @@ def test_inbound_only_requires_master_data_for_current_orders():
 
 @pytest.mark.parametrize("shared_slot", [False, True])
 def test_outbound_only_requires_master_data_for_current_orders(shared_slot):
-    specs = [dict(编码="A", 所属客户="O", 托含量="40")]
+    specs = [dict(编码="A", 所属客户="O", 托含量="40", **UNITS)]
     layout = WarehouseLayout()
     stock = [row(), row("UNRELATED", slot="C15-1-1" if shared_slot else "C15-2-1")]
     inv, orders, caps = prepare(stock, [row(qty=1)], specs, layout, "picking_path")
@@ -142,7 +147,7 @@ def test_layout_network_distance_and_lower_crossing():
 
 def store(inv, orders, slots=None, grades=None):
     layout = WarehouseLayout()
-    specs = [dict(编码=sku, 所属客户=owner, 托含量=str(cap))
+    specs = [dict(编码=sku, 所属客户=owner, 托含量=str(cap), **UNITS)
              for owner in ("O", "P") for sku, cap in {"A": 40, "B": 60}.items()]
     inv, orders, caps = prepare(inv, orders, specs, layout, "slotting")
     if slots is not None:
@@ -160,7 +165,7 @@ def test_inbound_tail_priority_and_full_grade_preference():
 
 def test_inbound_preserves_existing_upper_floor_mix_without_appending():
     layout = WarehouseLayout()
-    specs = [dict(编码=sku, 所属客户="O", 托含量="40") for sku in ("A", "B")]
+    specs = [dict(编码=sku, 所属客户="O", 托含量="40", **UNITS) for sku in ("A", "B")]
     stock = [row(qty=10, slot="C15-11-2"), row("B", 10, slot="C15-11-2")]
     inv, orders, caps = prepare(stock, [row(qty=1)], specs, layout, "slotting")
     result = inbound(inv, orders, caps, layout, {}, monotonic() + 10)
@@ -220,8 +225,8 @@ def test_frozen_inventory_occupies_slot_but_is_not_pickable():
 
 @pytest.mark.parametrize("operation", ["slotting", "picking_path"])
 def test_specs_match_sku_regardless_of_owner(operation):
-    specs = [dict(编码="A", 所属客户="其他客户", 货主编码="OTHER", 托含量="40"),
-             dict(编码="A", 所属客户="另一客户", 托含量="40")]
+    specs = [dict(编码="A", 所属客户="其他客户", 货主编码="OTHER", 托含量="40", **UNITS),
+             dict(编码="A", 所属客户="另一客户", 托含量="40", **UNITS)]
     _, _, caps = prepare([], [row(), row(owner="P")], specs, WarehouseLayout(), operation)
     assert caps == {("O", "A"): D(40), ("P", "A"): D(40)}
     specs[1]["托含量"] = "60"
@@ -237,16 +242,17 @@ def test_specs_file_does_not_require_owner():
 def test_missing_owner_and_ambiguous_specs_fail_without_fallback():
     stock = row()
     stock["owner_code"] = ""
-    with pytest.raises(ValueError, match="owner_code"):
+    with pytest.raises(ValueError, match="缺少货主编码"):
         prepared_inputs([stock], [row()])
-    specs = [dict(编码="A", 所属客户="O", 托含量=str(cap)) for cap in [40, 60]]
+    specs = [dict(编码="A", 所属客户="O", 托含量=str(cap), **UNITS) for cap in [40, 60]]
     with pytest.raises(ValueError, match="托含量"):
         prepare([row()], [row()], specs, WarehouseLayout(), "picking_path")
 
 
-def test_persistence_success_failure_and_unique_runs(tmp_path):
+def test_persistence_success_failure_and_unique_runs(tmp_path, monkeypatch):
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
     settings = {key: dict(backend="heuristic", time_limit_s=10, threads=8) for key in ("slotting", "picking_path")}
-    specs = [dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40")]
+    specs = [dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40", **UNITS)]
     payload = dict(inventory=[dict(row(), warehouse_code="WH01", project_name="老窖城配项目")],
                    orders=[dict(row(qty=3), warehouse_code="WH01", project_name="老窖城配项目")], specs=specs)
     first = plan("picking_path", payload, output_root=tmp_path, settings=settings)

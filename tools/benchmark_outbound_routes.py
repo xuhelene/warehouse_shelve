@@ -18,7 +18,7 @@ SAMPLES = [list(slots) for n in (4, 5) for slots in combinations(POINTS, n)]
 def evaluate(slots, solver=solve):
     layout = WarehouseLayout()
     raw_stock, raw_orders = [row(qty=1, slot=s) for s in slots], [row(qty=len(slots))]
-    specs = [dict(编码="A", 所属客户="O", 托含量="40")]
+    specs = [dict(编码="A", 所属客户="O", 托含量="40", 主单位="瓶", 转换前单位1="瓶", 转换比="1", 转换后单位1="箱")]
     stock, orders, caps = prepare(raw_stock, raw_orders, specs, layout, "picking_path")
     result = solver(stock, orders, caps, layout, 1, monotonic() + 10)
     # 此处只有单货主单SKU且一托装得下，枚举访问顺序即可求该场景最优闭合路径。

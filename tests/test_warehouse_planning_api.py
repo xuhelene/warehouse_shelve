@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from apps import warehouse_service as service
 from core import sku_turnover
-from test_warehouse_heuristic import row as base_row
+from test_warehouse_heuristic import UNITS, row as base_row
 
 
 def row(*args, **kwargs):
@@ -17,6 +17,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "read_settings", lambda: settings)
     monkeypatch.setattr(service, "runtime_path", lambda name: tmp_path / name)
     monkeypatch.setattr(sku_turnover, "read_latest", lambda: None)
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
     app = FastAPI()
     app.include_router(service.router)
     return TestClient(app)
@@ -24,7 +25,7 @@ def client(tmp_path, monkeypatch):
 
 def test_plan_save_read_result_and_input_validation(client):
     payload = dict(inventory=[row()], orders=[row(qty=15)],
-                   specs=[dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40")])
+                   specs=[dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40", **UNITS)])
     result = client.post("/api/picking-path/plan", json=payload)
     assert result.status_code == 200
     data = result.json()
@@ -42,9 +43,9 @@ def test_plan_save_read_result_and_input_validation(client):
     assert response.status_code == 200
     sheet = load_workbook(BytesIO(response.content)).active
     assert sheet.title == "出库拣货明细"
-    assert sheet.max_row == len(data["picks"]) + 1
+    assert sheet.max_row == len(data["pick_summary"]) + 1
     assert sheet.cell(1, 15).value == "送出口趟次"
-    assert sheet.cell(2, 15).value == data["picks"][0]["trip"]
+    assert sheet.cell(2, 15).value == data["pick_summary"][0]["trip"]  # 6.4：Excel按趟次汇总展示
     assert "warehouse-result.js" in client.get("/warehouse-results/" + data["run_id"]).text
     assert client.get("/api/warehouse/runs/invalid").status_code == 404
     assert client.post("/api/slotting/plan", json={}).status_code == 422
@@ -53,7 +54,7 @@ def test_plan_save_read_result_and_input_validation(client):
 
 
 def test_inbound_plan_and_upload_specs(client):
-    content = "编码,货品名称,所属客户,托含量\nA,A,O,40\n".encode()
+    content = "编码,货品名称,所属客户,托含量,主单位,转换前单位1,转换比,转换后单位1\nA,A,O,40,瓶,瓶,1,箱\n".encode()
     response = client.post("/api/warehouse/specs", files={"file": ("sku.csv", content, "text/csv")})
     assert response.status_code == 200
     specs = response.json()["rows"]
@@ -61,7 +62,7 @@ def test_inbound_plan_and_upload_specs(client):
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["status"] == "feasible"
-    assert result["assignments"][0]["level"] == 5
+    assert result["assignments"][0]["level"] == 2  # 5.4：无周转等级整托取第2—5层最近合法货位
     page = client.get("/warehouse-results/" + result["run_id"])
     assert "下载 Excel 表格" in page.text
     assert "下载完整结果 JSON" not in page.text
@@ -258,7 +259,7 @@ def test_platform_uses_same_post_and_refreshes_data_each_time(client, monkeypatc
     def sku_get(ids, request):
         calls.append(("specs", ids))
         assert request["inventory"][0]["base_quantity"] in {"10", "2"}
-        return [dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40")]
+        return [dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40", **UNITS)]
 
     monkeypatch.setattr(service, "get_inventory_snapshot", inventory_get)
     monkeypatch.setattr(service, "get_sku_master_data", sku_get)

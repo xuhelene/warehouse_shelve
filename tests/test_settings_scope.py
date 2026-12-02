@@ -13,15 +13,20 @@ from core import business_settings, sku_turnover
 
 
 CURRENT = dict(org_code="12", warehouse_code="WH01", project_code="12")
-HISTORY = ('操作类型,操作时间,仓库编码,货主编码,货品编码,主单位数量,转换率,项目名称\n'
-           '入库,2026-11-01,WH01,O,A,40,1,老窖城配项目\n'
-           '出库,2026-11-01,WH02,O,B,20,1,老窖城配项目\n').encode('utf-8-sig')
+# 转换率为1，主单位与订单单位两种统计口径结果相同；本文件只验证配置组合隔离。
+HISTORY = ('操作类型,操作时间,仓库编码,货主编码,货品编码,主单位数量,转换率,订单单位数量,订单单位,项目名称\n'
+           '入库,2026-11-01,WH01,O,A,40,1,40,箱,老窖城配项目\n'
+           '出库,2026-11-01,WH02,O,B,20,1,20,箱,老窖城配项目\n').encode('utf-8-sig')
+SPECS = [dict(编码=sku, 货品名称=sku, 托含量='40', 主单位='瓶', 转换前单位1='瓶', 转换比='1', 转换后单位1='箱')
+         for sku in ('A', 'B')]
 
 
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(scope, "runtime_path", lambda relative: tmp_path / relative)
     monkeypatch.setattr(scope, "read_warehouse_config", lambda: dict(orgCode="12", warehouseCode="WH01", erpId="12"))
+    monkeypatch.setattr("apps.warehouse_data.load_specs", lambda *args: dict(rows=SPECS))
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
     return tmp_path
 
 
@@ -107,7 +112,7 @@ def test_planning_uses_requested_combination(isolated, monkeypatch):
         return dict(status='feasible', assignments=[], warnings=[], message='done')
     monkeypatch.setattr(warehouse_service.inbound_service, 'plan', fake_plan)
     payload = dict(settings_scope=CURRENT, inventory=[], orders=[dict(row(qty='40'), warehouse_code='WH01', project_name='老窖城配项目')],
-                   specs=[dict(编码='A', 货品名称='A', 托含量='40')])
+                   specs=SPECS)
     result = warehouse_service.plan('slotting', payload, output_root=isolated / 'runs')
     assert result['status'] == 'feasible'
     assert seen == [(CURRENT, 41)]

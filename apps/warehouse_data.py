@@ -259,8 +259,18 @@ def prepare(inventory, orders, specs, layout, operation, *, warnings=None):
         _strip_text_fields(row)
         if not str(row.get("owner_code") or "").strip():
             raise ValueError(f"{row.get('sku_id', '')} 缺少货主编码")
+    prefix = "请先维护该sku主数据信息:" if operation == "slotting" else "无法计算出库容量，缺少有效SKU托含量:"
+    absent = {}
     for row in orders:
-        normalize_order(row, specs)
+        try:
+            normalize_order(row, specs)
+        except ValueError as error:
+            # 7.4：数量、单位等订单格式错误照常提示；规格中完全没有该SKU时改为主数据维护提示。
+            if not (row.get("sku_id") and not matching_specs(row, specs) and str(error).endswith("缺少唯一有效的SKU箱装换算关系")):
+                raise
+            absent[row["owner_code"], row["sku_id"]] = [row["sku_id"], row.get("name", "")]
+    if absent:
+        raise ValueError(prefix + json.dumps(list(absent.values()), ensure_ascii=False))
     for row in inventory:
         code = row.get("location_code") or row.get("slot_id")
         if code in {"E001", "WH0302djhw"}:
@@ -315,7 +325,6 @@ def prepare(inventory, orders, specs, layout, operation, *, warnings=None):
         else:
             capacities[key] = next(iter(values))
     if missing:
-        prefix = "请先维护该sku主数据信息:" if operation == "slotting" else "无法计算出库容量，缺少有效SKU托含量:"
         raise ValueError(prefix + json.dumps(list(missing.values()), ensure_ascii=False))
     grouped = {}
     for row in inventory:

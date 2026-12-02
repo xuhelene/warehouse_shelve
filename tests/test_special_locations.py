@@ -13,6 +13,12 @@ from solvers.warehouse_outbound_heuristic import solve
 from test_project_locations import item, request, OLD, NEW
 
 
+@pytest.fixture(autouse=True)
+def synthetic_owner(monkeypatch):
+    # 7.5：库存与订单需货主资料；用例使用合成货主O/P。
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
+
+
 def special(code="E001",qty="100",owner="O",project=OLD,available=None):
     row=item(project,code,qty)
     row.update(staging=code=="E001",owner_code=owner,timestamp="2025-01-01",
@@ -23,7 +29,7 @@ def special(code="E001",qty="100",owner="O",project=OLD,available=None):
 def run(stock,qty="15",backend="heuristic"):
     layout=WarehouseLayout()
     inv,orders,capacities=prepare(stock,[item(qty=qty)],
-        [dict(编码="A",货品名称="A",托含量="40")],layout,"picking_path")
+        [dict(编码="A",货品名称="A",托含量="40",主单位="瓶",转换前单位1="瓶",转换比="1",转换后单位1="箱")],layout,"picking_path")
     if backend=="ortools":
         from solvers.warehouse_outbound_ortools import solve as exact
         return exact(inv,orders,capacities,layout,0,dict(time_limit_s=2,threads=1))
