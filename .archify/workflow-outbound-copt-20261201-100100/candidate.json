@@ -1,0 +1,494 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "出库拣货路径推荐 · COPT 业务流程",
+    "locale": "zh-CN",
+    "output": ".archify/workflow-outbound-copt-20261201-100100/outbound-copt.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "repository": {
+      "url": "https://github.com/xuhelene/warehouse_shelve.git",
+      "revision": "53f3735143db63ed50661218cba79cb648f3ba9c"
+    }
+  },
+  "lanes": [
+    {
+      "id": "input",
+      "label": "数据与参数"
+    },
+    {
+      "id": "prepare",
+      "label": "输入准备"
+    },
+    {
+      "id": "select",
+      "label": "库存选择"
+    },
+    {
+      "id": "task",
+      "label": "任务划分"
+    },
+    {
+      "id": "baseline",
+      "label": "可行基准"
+    },
+    {
+      "id": "optimize",
+      "label": "COPT 优化"
+    },
+    {
+      "id": "verify",
+      "label": "结果验收"
+    },
+    {
+      "id": "aggregate",
+      "label": "结果汇总"
+    },
+    {
+      "id": "persist",
+      "label": "运行留档"
+    },
+    {
+      "id": "view",
+      "label": "展示与导出"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input",
+      "lane": "input",
+      "col": 1,
+      "type": "frontend",
+      "label": "加载出库数据与参数",
+      "sublabel": "库存、订单、SKU 规格；选择 COPT",
+      "sources": [
+        {
+          "path": "apps/static/picking-path.html",
+          "line": 3,
+          "end_line": 8
+        },
+        {
+          "path": "apps/static/slotting.js",
+          "line": 113,
+          "end_line": 126
+        }
+      ],
+      "explanation": "选择组织、仓库和单个项目。设置时间上限、线程数、层间距离权重，以及按单或按波次出库。"
+    },
+    {
+      "id": "prepare",
+      "lane": "prepare",
+      "col": 1,
+      "type": "backend",
+      "label": "校验并准备本次请求",
+      "sublabel": "单项目、同仓库、单位与可用库存",
+      "sources": [
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 189,
+          "end_line": 205
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 241,
+          "end_line": 260
+        },
+        {
+          "path": "apps/warehouse_data.py",
+          "line": 194,
+          "end_line": 289
+        }
+      ],
+      "explanation": "校验时间、货位映射、SKU 托含量、主单位及转换比；检查可用数量。排除冻结货位，E001 暂存库存可参与出库。input.json 在求解前保存。"
+    },
+    {
+      "id": "select",
+      "lane": "select",
+      "col": 1,
+      "type": "backend",
+      "label": "固定选货数量",
+      "sublabel": "尾板优先 → FIFO → 距离破同序",
+      "sources": [
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 114,
+          "end_line": 157
+        }
+      ],
+      "explanation": "按订单逐行选同货主、同 SKU 库存，以可用数量扣减模拟库存。排序为：货架库存先于 E001；货架内尾板优先，再按入库时间、备货区距离、货位排序。混托按尾板处理。"
+    },
+    {
+      "id": "shortage",
+      "lane": "select",
+      "col": 2,
+      "type": "security",
+      "label": "记录缺货明细",
+      "sublabel": "保留已满足数量，继续规划",
+      "sources": [
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 144,
+          "end_line": 157
+        },
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 238,
+          "end_line": 243
+        }
+      ]
+    },
+    {
+      "id": "task",
+      "lane": "task",
+      "col": 1,
+      "type": "backend",
+      "label": "划分规划任务",
+      "sublabel": "按单或波次，始终按货主隔离",
+      "sources": [
+        {
+          "path": "modules/picking_path/planning_service.py",
+          "line": 10,
+          "end_line": 15
+        },
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 129,
+          "end_line": 160
+        }
+      ],
+      "explanation": "storeBatchFlag=0：按订单＋货主；同一订单不允许多个货主。=1：本次请求为一个波次，再按货主分组。"
+    },
+    {
+      "id": "baseline",
+      "lane": "baseline",
+      "col": 1,
+      "type": "backend",
+      "label": "构造全部完整基准路线",
+      "sublabel": "识别整托；零散明细按容量拆分",
+      "sources": [
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 16,
+          "end_line": 42
+        },
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 166,
+          "end_line": 182
+        },
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 45,
+          "end_line": 108
+        }
+      ],
+      "explanation": "同货位同 SKU 凑足整托则独立直送。零散明细按货位、SKU、订单排序，模拟取货与回备货区卸货，形成容量可行的完整基准方案；后续优化不再改变已选总数量。"
+    },
+    {
+      "id": "full",
+      "lane": "optimize",
+      "col": 0,
+      "type": "backend",
+      "label": "整托直接配送",
+      "sublabel": "独立往返备货区，不进入联合优化",
+      "sources": [
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 170,
+          "end_line": 174
+        },
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 193,
+          "end_line": 200
+        }
+      ]
+    },
+    {
+      "id": "model",
+      "lane": "optimize",
+      "col": 1,
+      "type": "backend",
+      "label": "COPT 联合优化零散任务",
+      "sublabel": "分托＋托内顺序；最小总行程",
+      "sources": [
+        {
+          "path": "solvers/warehouse_outbound_copt.py",
+          "line": 15,
+          "end_line": 39
+        },
+        {
+          "path": "modules/picking_path/outbound_model.py",
+          "line": 5,
+          "end_line": 42
+        }
+      ],
+      "explanation": "不足两条明细直接保留基准。其余以拆分后的拣货明细为节点、STAGING 为公共起终点；每条明细一入一出，容量和序号约束阻止超载及子回路。允许多次往返，每条闭合路径对应一托；同托容量取所含 SKU 托含量的最小值。按剩余总时限求解，RelGap=0。"
+    },
+    {
+      "id": "verify",
+      "lane": "verify",
+      "col": 1,
+      "type": "backend",
+      "label": "重建并复核 COPT 路线",
+      "sublabel": "精确容量、明细完整、距离不劣",
+      "sources": [
+        {
+          "path": "solvers/warehouse_outbound_copt.py",
+          "line": 40,
+          "end_line": 67
+        }
+      ],
+      "explanation": "读取可行解后，以 Fraction 精确数量检查每托不超载，检查剩余弧与拣货明细数量，并与基准总距离比较。全部通过才采用 COPT 路线。"
+    },
+    {
+      "id": "fallback",
+      "lane": "verify",
+      "col": 2,
+      "type": "backend",
+      "label": "保留完整基准路线",
+      "sublabel": "超时、无解或复核未通过",
+      "sources": [
+        {
+          "path": "solvers/warehouse_outbound_copt.py",
+          "line": 17,
+          "end_line": 43
+        },
+        {
+          "path": "solvers/warehouse_outbound_copt.py",
+          "line": 55,
+          "end_line": 65
+        }
+      ],
+      "explanation": "建模或求解前时限耗尽、求解无可行解、容量或路线完整性复核失败、重建路线比基准更长时，均保留该任务完整基准。求解器加载等运行异常则进入失败处理。"
+    },
+    {
+      "id": "aggregate",
+      "lane": "aggregate",
+      "col": 1,
+      "type": "backend",
+      "label": "合并各任务与趟次",
+      "sublabel": "拣货明细、分段、趟次、模拟余量",
+      "sources": [
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 183,
+          "end_line": 200
+        },
+        {
+          "path": "solvers/warehouse_outbound_heuristic.py",
+          "line": 230,
+          "end_line": 243
+        },
+        {
+          "path": "solvers/warehouse_outbound_copt.py",
+          "line": 79,
+          "end_line": 86
+        }
+      ],
+      "explanation": "有缺货为 partial，否则 feasible。记录各任务 solver_stages、目标值、界与间隙；回退或未证明最优时给出警告。存在完整基准时的优化回退不等同于规划失败。"
+    },
+    {
+      "id": "failed",
+      "lane": "aggregate",
+      "col": 3,
+      "type": "security",
+      "label": "记录规划失败",
+      "sublabel": "选货或基准超时、校验及运行异常",
+      "sources": [
+        {
+          "path": "solvers/warehouse_outbound_copt.py",
+          "line": 69,
+          "end_line": 78
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 273,
+          "end_line": 277
+        }
+      ],
+      "explanation": "尚未构造完整基准就超时，或配置、运行等异常，由服务记录 failed。入口 HTTP 参数错误可直接返回 422，不产生本次结果。"
+    },
+    {
+      "id": "persist",
+      "lane": "persist",
+      "col": 1,
+      "type": "database",
+      "label": "保存运行结果",
+      "sublabel": "results/warehouse/<run_id>/result.json",
+      "sources": [
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 216,
+          "end_line": 226
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 278,
+          "end_line": 284
+        }
+      ],
+      "explanation": "输入快照 input.json 已提前保存。结果包含状态、警告、模拟余量、总距离及拣货汇总；不代表已经执行物理出库或回写平台库存。"
+    },
+    {
+      "id": "view",
+      "lane": "view",
+      "col": 1,
+      "type": "frontend",
+      "label": "展示拣货推荐方案",
+      "sublabel": "三维目标货位、分段路线与明细",
+      "sources": [
+        {
+          "path": "apps/static/slotting.js",
+          "line": 128,
+          "end_line": 160
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 109,
+          "end_line": 128
+        }
+      ]
+    },
+    {
+      "id": "excel",
+      "lane": "view",
+      "col": 2,
+      "type": "frontend",
+      "label": "下载 Excel 明细",
+      "sublabel": "拣货汇总、关联订单、缺货明细",
+      "sources": [
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 131,
+          "end_line": 186
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "input-prepare",
+      "from": "input",
+      "to": "prepare"
+    },
+    {
+      "id": "prepare-select",
+      "from": "prepare",
+      "to": "select"
+    },
+    {
+      "id": "select-task",
+      "from": "select",
+      "to": "task"
+    },
+    {
+      "id": "task-baseline",
+      "from": "task",
+      "to": "baseline"
+    },
+    {
+      "id": "baseline-model",
+      "from": "baseline",
+      "to": "model"
+    },
+    {
+      "id": "model-verify",
+      "from": "model",
+      "to": "verify"
+    },
+    {
+      "id": "verify-aggregate",
+      "from": "verify",
+      "to": "aggregate"
+    },
+    {
+      "id": "aggregate-persist",
+      "from": "aggregate",
+      "to": "persist"
+    },
+    {
+      "id": "persist-view",
+      "from": "persist",
+      "to": "view"
+    },
+    {
+      "id": "view-excel",
+      "from": "view",
+      "to": "excel"
+    },
+    {
+      "id": "select-shortage",
+      "from": "select",
+      "to": "shortage",
+      "label": "不足部分",
+      "role": "branch"
+    },
+    {
+      "id": "baseline-full",
+      "from": "baseline",
+      "to": "full",
+      "label": "整托",
+      "role": "branch"
+    },
+    {
+      "id": "full-aggregate",
+      "from": "full",
+      "to": "aggregate"
+    },
+    {
+      "id": "model-fallback",
+      "from": "model",
+      "to": "fallback",
+      "label": "跳过或无可行解",
+      "role": "branch"
+    },
+    {
+      "id": "verify-fallback",
+      "from": "verify",
+      "to": "fallback",
+      "label": "复核不通过",
+      "role": "branch"
+    },
+    {
+      "id": "fallback-aggregate",
+      "from": "fallback",
+      "to": "aggregate"
+    },
+    {
+      "id": "prepare-failed",
+      "from": "prepare",
+      "to": "failed",
+      "label": "捕获规划异常",
+      "role": "error"
+    },
+    {
+      "id": "failed-persist",
+      "from": "failed",
+      "to": "persist"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "优化的业务边界",
+      "items": [
+        "选货先于优化：COPT 固定选中数量，优化零散明细的分托和托内访问顺序。",
+        "整托独立直送；每趟从 STAGING 出发并返回卸货，货主之间不混托。",
+        "行程包含仓库通道距离与加权层间距离。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "状态如何解读",
+      "items": [
+        "partial 表示存在缺货；feasible 表示需求已满足，两者都不自动证明全局最优。",
+        "超时且已有完整基准可回退；选货或基准构造超时则规划失败。",
+        "当前图只含 COPT 调用链；复用的选货和基准构造属于该链的公共业务步骤。"
+      ]
+    }
+  ]
+}

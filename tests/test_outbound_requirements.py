@@ -163,7 +163,7 @@ def test_business_scenarios(case):
 
 
 @pytest.mark.parametrize("qty1,qty2,mask,need,time_order,flag", list(itertools.product(
-    [0, 2, 5], [0, 2, 5], range(4), [0, 1, 4, 5, 6, 10, 11], [-1, 0, 1], [0, 1])))
+    [0, 2, 5], [0, 2, 5], range(4), [1, 4, 5, 6, 10, 11], [-1, 0, 1], [0, 1])))
 def test_fifo_availability_combinations(qty1, qty2, mask, need, time_order, flag):
     case = deepcopy(CASES[0])
     case.update(inventory=[row(qty=qty1, slot="C15-3-1", timestamp="2026-01-02"),

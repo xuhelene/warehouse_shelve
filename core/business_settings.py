@@ -93,8 +93,10 @@ def apply_rules(layout, orders, settings):
 def slot_allowed(layout, row, slot):
     if slot in {"E001", "WH0302djhw"}:
         return False
+    if hasattr(layout, "inbound_allowed") and slot not in layout.inbound_allowed:
+        return False
     project = layout.slots[slot].get("project_name")
-    if project and project != row.get("project_name"):
+    if project and project != row.get("project_name") and slot not in getattr(layout, "borrowed_slots", set()):
         return False
     allowed = getattr(layout, "business_allowed", None)
     return allowed is None or slot in allowed[(row["warehouse_code"], row["owner_code"], row["sku_id"])]

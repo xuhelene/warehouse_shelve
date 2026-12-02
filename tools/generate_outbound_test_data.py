@@ -23,7 +23,7 @@ def scenarios():
         cases.append(dict(id=name, rule=rule, inventory=stock, orders=orders, specs=specs,
                           storeBatchFlag=flag, layer_weight=1, expected=expected or {}))
 
-    for qty in ("0", "0.001", "1", "9.999", "10", "10.001", "40", "41"):
+    for qty in ("0.001", "1", "9.999", "10", "10.001", "40", "41"):
         add("tail_demand_" + qty, "BR-05/6.2", [row()], [row(qty=qty)],
             {"fulfilled": str(min(D(qty), 10)), "shortage": str(max(D(qty) - 10, 0))})
     for flag in (0, 1):

@@ -58,7 +58,7 @@ async function algorithms() {
   const tabs = ['slotting', 'picking_path'].map(module => ({id: module, dataset: {module}, setAttribute() {}}));
   const context = {scope: {org_code: '12', warehouse_code: 'WH01', project_code: 'P1'}, guards: [],
     ready: Promise.resolve(), lock() {}, query() { return '?' + new URLSearchParams(this.scope); }};
-  const initial = {backend: 'heuristic', time_limit_s: 10, threads: 1, mip_gap: 0.005};
+  const initial = {mip_gap: 0.003333333333, threads: 1, time_limit_s: 10, backend: 'heuristic'};
   const documents = {P1: {slotting: {...initial}, picking_path: {...initial}},
     P2: {slotting: {...initial, time_limit_s: 60}, picking_path: {...initial}}};
   vm.runInNewContext(fs.readFileSync('apps/static/settings.js', 'utf8'), {
@@ -73,6 +73,7 @@ async function algorithms() {
   });
   await settle();
   assert.equal(get('time-limit').value, 10);
+  assert.equal(context.guards[0](),true,'字段顺序及间隙显示精度不能产生未保存修改');
   get('time-limit').value = 22; get('settings-form').oninput();
   assert.equal(context.guards[0](), false);
   await get('settings-form').onsubmit({preventDefault() {}});
@@ -108,15 +109,20 @@ async function turnover() {
   const result = sku => ({start_date: '2026-10-03', end_date: '2026-11-01', outbound_rows: 1,
     sku_count: 1, filename: 'orders.csv', rows: [{warehouse_code: 'WH01', owner_code: 'O', sku_id: sku, movement_boxes: '40', rank: 1, grade: '高'}]});
   const documents = {P1: result('A'), P2: null};
+  const configs = {P1:{enabled:true,source:'recent'},P2:{enabled:false,source:'recent'}};
   const root = {querySelector: selector => get(selector.slice(1)), querySelectorAll: () => buttons};
   let created = 0;
   vm.runInNewContext(fs.readFileSync('apps/static/sku-turnover.js', 'utf8'), {
     document: {getElementById: () => root, createElement: () => get('created-' + created++)},
     window: {settingsContext: context, addEventListener(type, fn) { listeners[type] = fn; }},
-    FormData: class { append() {} },
+    FormData: class { append(key,value) {this[key]=value;} },
     fetch: async (url, options) => {
       calls.push(url);
       const key = new URL(url, 'http://localhost').searchParams.get('project_code');
+      if(new URL(url,'http://localhost').pathname.endsWith('/settings')){
+        if(options)configs[key]=JSON.parse(options.body);
+        return {ok:true,json:async()=>configs[key]};
+      }
       if (options) documents[key] = result('B');
       return {ok: true, json: async () => documents[key]};
     }
@@ -125,14 +131,54 @@ async function turnover() {
   assert.equal(get('rows').children[0].children[2].textContent, 'A');
   context.scope.project_code = 'P2'; await listeners['settings-scope-changed']();
   assert.equal(get('rows').children.length, 0);
+  assert.equal(get('turnover-enabled').checked,false);
+  assert.equal(get('calculation-options').hidden,true);
+  get('turnover-enabled').checked=true;await get('turnover-enabled').onchange();
+  assert.equal(get('calculation-options').hidden,false);
   await get('sample').onclick();
   assert.equal(get('rows').children[0].children[2].textContent, 'B');
   context.scope.project_code = 'P1'; await listeners['settings-scope-changed']();
   assert.equal(get('rows').children[0].children[2].textContent, 'A');
-  assert(calls.some(url => url.includes('/sample?') && url.includes('project_code=P2')));
+  assert(calls.some(url => url.includes('/recent?') && url.includes('project_code=P2')));
+  get('turnover-source').value='history';await get('turnover-source').onchange();
+  assert.equal(configs.P1.source,'history');
+  assert.equal(get('update-form').hidden,false);
+  assert.equal(get('recent-fields').hidden,true);
+  get('file').files=[{name:'history.csv'}];
+  await get('update-form').onsubmit({preventDefault(){}});
+  assert(calls.some(url=>url.includes('/update?')&&url.includes('project_code=P1')));
+  assert.equal(get('rows').children[0].children[2].textContent,'B');
+  get('turnover-enabled').checked=false;await get('turnover-enabled').onchange();
+  assert.equal(get('rows').children.length,0);
+  await listeners['settings-scope-changed']();
+  assert.equal(get('turnover-enabled').checked,false);
+}
+
+async function algorithmLoadingAllowsProjectSwitch(){
+  const get=dom(),listeners={},pending=[];
+  const tabs=['slotting','picking_path'].map(module=>({id:module,dataset:{module},setAttribute(){}}));
+  const context={scope:{project_code:'P1'},guards:[],ready:Promise.resolve(),lock(){},query(){return '?project_code='+this.scope.project_code;}};
+  vm.runInNewContext(fs.readFileSync('apps/static/settings.js','utf8'),{
+    document:{querySelector:selector=>get(selector.split('#').at(-1)),querySelectorAll:()=>tabs},
+    window:{settingsContext:context,addEventListener(name,fn){listeners[name]=fn;}},
+    fetch:()=>new Promise(resolve=>pending.push(resolve))
+  });
+  await settle();
+  assert.equal(context.guards[0](),true,'读取期间无修改可以切换');
+  context.scope.project_code='P2';const loading=listeners['settings-scope-changed']();
+  const config=time=>({slotting:{backend:'copt',time_limit_s:time,threads:1,mip_gap:0.005},
+    picking_path:{backend:'heuristic',time_limit_s:10,threads:1,mip_gap:0.005,heuristic_algorithm:'VNS'}});
+  pending[1]({ok:true,json:async()=>config(22)});await loading;
+  assert.equal(get('time-limit').value,22);
+  pending[0]({ok:true,json:async()=>config(11)});await settle();
+  assert.equal(get('time-limit').value,22,'旧项目响应不得覆盖新项目配置');
+  assert.equal(context.guards[0](),true);
+  context.scope.project_code='P3';const failed=listeners['settings-scope-changed']();
+  pending[2]({ok:false,json:async()=>({detail:'读取失败'})});await failed;
+  assert.equal(context.guards[0](),true,'读取失败后可切换其他项目重试');
 }
 
 (async () => {
-  await selectors(); await selectors(true); await algorithms(); await turnover();
+  await selectors(); await selectors(true); await algorithms(); await turnover();await algorithmLoadingAllowsProjectSwitch();
   console.log('Settings scope selectors, algorithm and turnover switching checks passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

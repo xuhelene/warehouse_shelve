@@ -15,12 +15,12 @@ from solvers.warehouse_inbound_copt import solve
 
 
 def objective_cases():
-    """与启发式偏好顺序无关的COPT目标回归。"""
+    """上架箱数、层位偏好、距离的COPT目标回归。"""
     from tools.generate_inbound_test_data import scenarios, row
     base = scenarios()[0]
     definitions = [
         ("copt_boxes_first", [row(qty=1), row("B", 40)], ["C15-1-3"], [], "40", 10.35),
-        ("copt_distance_first", [row(qty=40)], ["C15-45-2", "C15-1-3"], [["WH", "O", "A", "高"]], "40", 10.35),
+        ("copt_preference_first", [row(qty=40)], ["C15-45-2", "C15-1-3"], [["WH", "O", "A", "高"]], "40", 59.25),
         ("copt_global_mix", [row(qty=1), row("B", 30), row("C", 19)], ["C15-1-1"], [], "31", 6.95),
     ]
     return [{**deepcopy(base), "id": name, "orders": orders, "slots": slots, "grades": grades,

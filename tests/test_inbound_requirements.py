@@ -107,7 +107,7 @@ def test_single_sku_exhaustive_floor_subsets(grade, quantity, levels):
 
 
 @pytest.mark.parametrize("field,value", [(f, v) for f in ("base_quantity", "conversion_ratio")
-    for v in ("-1", "NaN", "Infinity", "bad", "")] + [("conversion_ratio", "0")])
+    for v in ("-1", "NaN", "Infinity", "bad")] + [("conversion_ratio", "0")])
 def test_invalid_numeric_input(field, value):
     case = deepcopy(CASES[0])
     case["orders"][0][field] = value
@@ -115,12 +115,34 @@ def test_invalid_numeric_input(field, value):
         execute(case)
 
 
-@pytest.mark.parametrize("field", ["warehouse_code", "owner_code", "sku_id", "timestamp", "base_unit", "order_no"])
+@pytest.mark.parametrize("field", ["warehouse_code", "owner_code", "sku_id", "timestamp", "order_no"])
 def test_required_fields(field):
     case = deepcopy(CASES[0])
     case["orders"][0][field] = ""
     with pytest.raises(ValueError, match="缺少"):
         execute(case)
+
+
+@pytest.mark.parametrize("target", ["inventory", "orders"])
+@pytest.mark.parametrize("owner", ["", "  ", None])
+def test_empty_owner_code_reports_chinese_field(target, owner):
+    case = deepcopy(CASES[0])
+    case["inventory"] = [row()]
+    case[target][0]["owner_code"] = owner
+    with pytest.raises(ValueError, match="A 缺少货主编码"):
+        execute(case)
+
+
+@pytest.mark.parametrize("field", ["base_quantity", "conversion_ratio", "base_unit"])
+@pytest.mark.parametrize("value", ["", None, "   "])
+def test_optional_main_unit_fields_filled_from_specs(field, value):
+    case = deepcopy(CASES[0])
+    case["orders"][0][field] = value
+    result = execute(case)
+    assigned = result["assignments"][0]
+    assert assigned["base_quantity"] == 40
+    assert assigned["conversion_ratio"] == 1
+    assert assigned["base_unit"] == "瓶"
 
 
 @pytest.mark.parametrize("cap", ["", "0", "-1", "NaN", "Infinity"])
@@ -144,7 +166,7 @@ def test_timeout_and_unreachable():
 
 
 @pytest.mark.parametrize("kind", ["empty_orders", "warehouse", "unknown_slot", "cross_owner_stock",
-    "stock_over_capacity", "ratio_mismatch", "unit_mismatch", "available_exceeds_stock", "invalid_time", "timezone"])
+    "ratio_mismatch", "unit_mismatch", "available_exceeds_stock", "invalid_time", "timezone"])
 def test_invalid_consistency(kind):
     case = deepcopy(CASES[0])
     case["inventory"] = [row()]
@@ -156,8 +178,6 @@ def test_invalid_consistency(kind):
         case["inventory"][0]["slot_id"] = "UNKNOWN"
     elif kind == "cross_owner_stock":
         case["inventory"].append(row(owner="P"))
-    elif kind == "stock_over_capacity":
-        case["inventory"][0]["base_quantity"] = "40.001"
     elif kind == "ratio_mismatch":
         case["inventory"][0]["conversion_ratio"] = "6"
     elif kind == "unit_mismatch":
@@ -170,6 +190,20 @@ def test_invalid_consistency(kind):
         case["orders"][0]["timestamp"] = "2026-10-01T00:00:00+08:00"
     with pytest.raises(ValueError):
         execute(case)
+
+
+def test_stock_over_capacity_preserved_without_appending():
+    case = deepcopy(CASES[0])
+    layout = WarehouseLayout()
+    layout.slots = {"C15-1-1": layout.slots["C15-1-1"]}
+    warnings = []
+    stock, orders, caps = prepare([row(qty="40.001")], [row(qty=1)], case["specs"],
+                                 layout, "slotting", warnings=warnings)
+    result = solve(stock, orders, caps, layout, {}, monotonic() + 10)
+    assert result["assignments"] == []
+    assert len(result["unassigned"]) == 1
+    assert result["remaining_inventory"][0]["base_quantity"] == D("40.001")
+    assert any("已有库存超过单托容量" in warning for warning in warnings)
 
 
 @pytest.mark.parametrize("weight", [0, 0.5, 1, 3])
@@ -187,6 +221,7 @@ def test_fractional_boxes_preserve_exact_base_units():
     case = deepcopy(CASES[0])
     case.update(orders=[{**row(qty=1), "conversion_ratio": "6", "quantity": "0.167"}],
                 slots=["C15-1-1"], expected={"levels": [1]})
+    case["specs"] = [{**spec, "转换比": "6"} for spec in case["specs"]]
     result = execute(case)
     assert result["assignments"][0]["base_quantity"] == D(1)
     assert result["assignments"][0]["boxes"] == D(1) / 6

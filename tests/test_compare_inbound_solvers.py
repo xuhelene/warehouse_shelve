@@ -4,15 +4,17 @@ from tools.compare_inbound_solvers import compare, main
 from tests.test_inbound_copt import engine
 
 
-def test_ranking_uses_quantity_then_distance_then_preference():
+def test_ranking_uses_quantity_then_preference_then_distance():
     a = dict(assigned_boxes="40", distance=100, preference_violations=3)
     b = dict(assigned_boxes="39.999999999999999999", distance=1, preference_violations=0)
     assert compare(a, b) == -1
     b["assigned_boxes"] = "40"
     assert compare(a, b) == 1
-    b["distance"] = 100
+    b["distance"] = 200
     assert compare(a, b) == 1
     b["preference_violations"] = 3
+    assert compare(a, b) == -1
+    b["distance"] = 100
     assert compare(a, b) == 0
 
 

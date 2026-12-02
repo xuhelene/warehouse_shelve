@@ -48,7 +48,6 @@ class ExactDistanceCache:
 
 def integer_distance_costs(layout, slots, group_count, deadline, *, cache=None):
     horizontal, distances = {}, {}
-    weight = group_count + 1
     timings = dict.fromkeys(PREPROCESS_TIMING_FIELDS, 0.0)
     cache_info = dict(requested=cache is not None, enabled=False, changed=False, slot_hits=0, slot_misses=0)
     def result(costs=None, **metadata):
@@ -106,9 +105,11 @@ def integer_distance_costs(layout, slots, group_count, deadline, *, cache=None):
         divisor = gcd(*costs.values()) or 1
         costs = {s: c // divisor for s, c in costs.items()}
         maximum = max(costs.values())
+        # 一次偏好违背的代价须严格大于全部可上架托的距离费用。
+        weight = maximum * group_count + 1
         metadata = dict(distance_unit=str(Fraction(divisor, scale)), preference_weight=weight,
-                        max_combined_coefficient=maximum * weight + 1,
-                        combined_objective_upper_bound=maximum * weight * group_count + group_count)
+                        max_combined_coefficient=weight + maximum,
+                        combined_objective_upper_bound=(weight + maximum) * group_count)
         if metadata["max_combined_coefficient"] > 10**7 or metadata["combined_objective_upper_bound"] > 10**12:
             return result(**metadata, fallback_reason="integer_coefficients_too_large")
         return result(costs, **metadata)

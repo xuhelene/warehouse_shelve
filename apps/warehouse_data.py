@@ -1,15 +1,46 @@
 """入出库共用的文件解析与标准化，不依赖 HTTP 或平台响应格式。"""
 from copy import deepcopy
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from fractions import Fraction
 import json
 from io import BytesIO
+from zipfile import BadZipFile
+from xml.etree.ElementTree import ParseError
 import re
 import pandas as pd
 from core.paths import default_input_path
 from core.owner_catalog import find_owner, normalized_name
 
 SAMPLE_PATHS = {"inventory": "data/slotting/existing_inventory.csv", "orders": "data/slotting/orders.csv"}
+
+
+def _strip_text_fields(row):
+    for key, value in row.items():
+        if isinstance(value, str):
+            row[key] = value.strip()
+
+
+def _read_csv(content, *, keep_default_na=False):
+    for encoding in ("utf-8-sig", "gb18030"):
+        try:
+            return pd.read_csv(BytesIO(content), dtype=str, encoding=encoding,
+                               keep_default_na=keep_default_na).fillna("")
+        except UnicodeDecodeError:
+            continue
+        except pd.errors.EmptyDataError as error:
+            raise ValueError("CSV 文件中没有数据，请上传包含表头和数据的文件") from error
+        except pd.errors.ParserError as error:
+            raise ValueError("CSV 文件无法解析，请检查分隔符、引号及每行列数") from error
+    raise ValueError("CSV 编码须为 UTF-8 或 GB18030")
+
+
+def _read_excel(content, *, specs=False):
+    try:
+        with pd.ExcelFile(BytesIO(content)) as book:
+            sheet = "客户货品" if specs and "客户货品" in book.sheet_names else 0
+            return pd.read_excel(book, sheet_name=sheet, dtype=str, keep_default_na=False).fillna("")
+    except (BadZipFile, KeyError, ParseError, SyntaxError, ValueError, EOFError) as error:
+        raise ValueError("Excel 文件无法解析，请检查文件是否损坏或重新另存为 XLSX") from error
 
 
 def load_input(kind: str, content: bytes | None = None, filename: str = "", *, operation: str = "入库") -> dict:
@@ -21,20 +52,15 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
     if sample:
         path = default_input_path(SAMPLE_PATHS[kind])
         content, filename = path.read_bytes(), path.name
+    if not content:
+        raise ValueError("上传文件为空，请选择包含数据的 CSV 或 XLSX 文件")
     if filename.lower().endswith(".xlsx"):
-        frame = pd.read_excel(BytesIO(content), dtype=str).fillna("")
+        frame = _read_excel(content)
     elif filename.lower().endswith(".csv"):
-        for encoding in ("utf-8-sig", "gb18030"):
-            try:
-                frame = pd.read_csv(BytesIO(content), dtype=str, encoding=encoding).fillna("")
-                break
-            except UnicodeDecodeError:
-                continue
-        else:
-            raise ValueError("CSV 编码须为 UTF-8 或 GB18030")
+        frame = _read_csv(content)
     else:
         raise ValueError("仅支持 CSV、XLSX 文件")
-    frame.columns = frame.columns.str.strip()
+    frame.columns = [str(column).strip() for column in frame.columns]
     fields = ({"货位编码", "货品编码", "货品名称", "入库日期", "库存总量(订单单位)", "订单单位", "转换比", "主单位数量", "主单位"}
               if kind == "inventory" else
               {"操作类型", "操作时间", "货品编码", "货品名称", "订单单位数量", "订单单位"})
@@ -44,7 +70,7 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
     if frame.empty:
         raise ValueError("文件中没有数据")
     if kind == "orders":
-        dates = pd.to_datetime(frame["操作时间"], errors="coerce")
+        dates = pd.to_datetime(frame["操作时间"].str.strip(), errors="coerce")
         selected = frame["操作类型"].str.strip().eq(operation)
         sample_date = "2026-09-09" if operation == "出库" else "2026-09-22"
         if sample:
@@ -54,6 +80,7 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
             raise ValueError(f"没有符合条件的{operation}订单" + (f"（{sample_date}）" if sample else ""))
     rows, warnings = [], []
     for index, row in frame.iterrows():
+        _strip_text_fields(row)
         time_field = "入库日期" if kind == "inventory" else "操作时间"
         timestamp = pd.to_datetime(row[time_field], errors="coerce")
         if pd.isna(timestamp):
@@ -64,6 +91,8 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
             value = pd.to_numeric(row[field], errors="coerce")
             if pd.isna(value) or not float("-inf") < float(value) < float("inf") or value < 0 or (field == ratio_field and value == 0):
                 raise ValueError(f"第 {index + 2} 行：{field}数值无效")
+            if kind == "orders" and value == 0:
+                raise ValueError(f"第 {index + 2} 行：订单单位数量必须大于 0")
         if not str(row["货品编码"]).strip():
             raise ValueError(f"第 {index + 2} 行：货品编码不能为空")
         item = dict(sku_id=row["货品编码"], name=row["货品名称"], timestamp=timestamp.isoformat(),
@@ -74,6 +103,12 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
             item.update(conversion_ratio=row[ratio_field], base_quantity=row["主单位数量"], base_unit=row["主单位"])
         else:
             item["quantity_basis"] = "order"
+            item.update({key: str(value).strip() for key, value in (
+                ("base_quantity", row.get("主单位数量", "")), ("base_unit", row.get("主单位", "")),
+                ("conversion_ratio", row.get("转换率", row.get("转换比", "")))) if str(value).strip()})
+            for field, label in (("base_quantity", "主单位数量"), ("conversion_ratio", "转换率")):
+                if item.get(field):
+                    number(item[field], f"第 {index + 2} 行：{label}", positive=field == "conversion_ratio")
         item.update(owner_code=str(row.get("货主编码", "")).strip(),
                     project_code=str(row.get("项目编码", "")).strip(),
                     project_name=str(row.get("项目名称", "")).strip(),
@@ -81,6 +116,8 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
                     warehouse_code=str(row.get("仓库编码", "")).strip(),
                     order_no=str(row.get("关联单号", "")).strip(),
                     batch_no=str(row.get("批次号", "")).strip())
+        if not item["owner_code"]:
+            raise ValueError(f"第 {index + 2} 行：货主编码不能为空")
         if not item["project_name"]:
             raise ValueError(f"第 {index + 2} 行：项目名称不能为空")
         if kind == "inventory":
@@ -126,17 +163,15 @@ def load_specs(content=None, filename=""):
     if content is None:
         path = default_input_path("data/sku.xlsx")
         content, filename = path.read_bytes(), path.name
+    if not content:
+        raise ValueError("上传文件为空，请选择包含数据的 CSV 或 XLSX 文件")
     if filename.lower().endswith(".xlsx"):
-        book = pd.ExcelFile(BytesIO(content))
-        frame = pd.read_excel(book, sheet_name="客户货品" if "客户货品" in book.sheet_names else 0, dtype=str).fillna("")
+        frame = _read_excel(content, specs=True)
     elif filename.lower().endswith(".csv"):
-        try:
-            frame = pd.read_csv(BytesIO(content), dtype=str, encoding="utf-8-sig").fillna("")
-        except UnicodeDecodeError:
-            frame = pd.read_csv(BytesIO(content), dtype=str, encoding="gb18030").fillna("")
+        frame = _read_csv(content, keep_default_na=True)
     else:
         raise ValueError("SKU规格仅支持 CSV、XLSX")
-    frame.columns = frame.columns.str.strip()
+    frame.columns = [str(column).strip() for column in frame.columns]
     required = {"编码", "货品名称", "托含量"}
     if required - set(frame.columns):
         raise ValueError("SKU规格缺少字段：" + "、".join(sorted(required - set(frame.columns))))
@@ -166,6 +201,19 @@ def matching_specs(row, specs):
 
 
 def normalize_order(row, specs):
+    _strip_text_fields(row)
+    label = f"{row['sku_id']}订单"
+    supplied = {}
+    for field, title in (("base_quantity", "主单位数量"), ("conversion_ratio", "转换率")):
+        value = row.get(field)
+        if value is not None and str(value).strip():
+            supplied[field] = number(value, label + title, positive=field == "conversion_ratio")
+    quantity = number(row.get("quantity"), label + "单位数量")
+    if quantity == 0:
+        raise ValueError(label + "单位数量必须大于 0")
+    order_unit = str(row.get("unit") or "").strip()
+    if not order_unit:
+        raise ValueError(label + "单位不能为空，请确认订单单位")
     conversions = set()
     for spec in matching_specs(row, specs):
         base = str(spec.get("主单位", "")).strip()
@@ -180,21 +228,37 @@ def normalize_order(row, specs):
                 units[unit] = factor
         # 本项目件、箱均表示箱装单位；明确的SKU换算关系优先。
         box = units.get("箱", units.get("件"))
-        order_unit = str(row.get("unit", "")).strip()
         factor = units.get(order_unit, box if order_unit in {"件", "箱"} else None)
         if base and box is not None and factor is not None:
             conversions.add((base, box, factor))
     if len(conversions) != 1:
         raise ValueError(f"{row['sku_id']}订单单位{row.get('unit', '')}缺少唯一有效的SKU箱装换算关系")
     base, box, factor = conversions.pop()
+    if str(row.get("base_unit") or "").strip() not in {"", base}:
+        raise ValueError(label + "主单位与SKU规格不一致")
+    if "conversion_ratio" in supplied and supplied["conversion_ratio"] != factor:
+        raise ValueError(label + "转换率与SKU规格不一致，请确认订单单位及转换率")
+    base_quantity = supplied.get("base_quantity", quantity * factor)
+    if "base_quantity" in supplied:
+        try:
+            consistent = ((base_quantity / factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                          == quantity.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        except InvalidOperation:
+            raise ValueError(label + "数量过大，无法核对单位换算") from None
+        if not consistent:
+            raise ValueError(label + "主单位数量与订单单位数量不一致（按订单单位四舍五入至两位小数核对）")
     row.update(base_unit=base, conversion_ratio=box,
-               base_quantity=number(row.get("quantity"), "订单单位数量") * factor)
+               base_quantity=base_quantity)
 
 
 def prepare(inventory, orders, specs, layout, operation, *, warnings=None):
     if not orders:
         raise ValueError("请先加载订单")
     inventory, orders = deepcopy(inventory), deepcopy(orders)
+    for row in inventory + orders:
+        _strip_text_fields(row)
+        if not str(row.get("owner_code") or "").strip():
+            raise ValueError(f"{row.get('sku_id', '')} 缺少货主编码")
     for row in orders:
         normalize_order(row, specs)
     for row in inventory:
@@ -209,9 +273,10 @@ def prepare(inventory, orders, specs, layout, operation, *, warnings=None):
                                     rack="E001", column=0, level=1, node="STAGING")
     missing, capacities = {}, {}
     for row in inventory + orders:
-        for key in ("warehouse_code", "owner_code", "sku_id", "timestamp", "base_unit"):
-            if not str(row.get(key, "")).strip():
-                raise ValueError(f"{row.get('sku_id', '')} 缺少 {key}")
+        for key, title in (("warehouse_code", "仓库编码"), ("owner_code", "货主编码"),
+                           ("sku_id", "货品编码"), ("timestamp", "库存或订单时间"), ("base_unit", "主单位")):
+            if not str(row.get(key) or "").strip():
+                raise ValueError(f"{row.get('sku_id', '')} 缺少{title}")
         try:
             stamp = pd.Timestamp(row["timestamp"])
             if pd.isna(stamp) or stamp.tzinfo is not None:
@@ -256,7 +321,9 @@ def prepare(inventory, orders, specs, layout, operation, *, warnings=None):
     for row in inventory:
         if row.get("blocked") or (row.get("staging") and operation != "picking_path") or row["base_quantity"] == 0:
             continue
+        identity = {k: row[k] for k in ("project_name", "project_code") if k in row}
         row.update(layout.slots[row["slot_id"]])
+        row.update(identity)
         if not row.get("staging"):
             grouped.setdefault(row["slot_id"], []).append(row)
         available = row.get("available_base_quantity", "")

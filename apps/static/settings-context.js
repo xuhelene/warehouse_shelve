@@ -25,8 +25,10 @@
     get('org').value = String(selection.orgCode); warehouses(selection.warehouseCode); projects(selection.erpId);
   }
   async function select(initial = !selection) {
-    if (!initial && (busy || guards.some(guard => !guard()))) {
-      restore(); get('warehouse-config-status').textContent = '请先保存当前组合的修改，或等待当前操作完成后再切换。'; return;
+    const blocked = !initial && guards.find(guard => !guard());
+    if (!initial && (busy || blocked)) {
+      restore(); get('warehouse-config-status').textContent = busy ? '设置正在读取或保存，请等待操作完成后再切换。' :
+        (blocked.message?.() || '当前设置有未保存修改，请先保存后再切换。'); return;
     }
     const next = rows.find(row => String(row.orgCode) === get('org').value && String(row.warehouseCode) === get('warehouse').value && String(row.erpId) === get('erp').value);
     if (!next) throw Error('当前没有受支持的仓库配置');

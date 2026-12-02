@@ -39,7 +39,8 @@ def test_identical_new_layout_hits_and_candidate_subset_rescaled():
     second, warm = costs(WarehouseLayout(), slots[:1], cache, count=8)
     expected, fresh = costs(WarehouseLayout(), slots[:1], count=8)
     assert second == expected and warm["distance_unit"] == fresh["distance_unit"]
-    assert warm["preference_weight"] == 9 and meta["preference_weight"] == 2
+    assert warm["preference_weight"] == max(second.values()) * 8 + 1
+    assert meta["preference_weight"] == max(first.values()) + 1
     assert warm["geometry_cache"]["slot_hits"] == 1 and warm["geometry_cache"]["slot_misses"] == 0
     assert set(second) == {slots[0]} and cache.report()["cached_slots"] == 2
     assert cache.stats["generations"] == 1

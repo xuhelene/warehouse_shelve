@@ -9,7 +9,7 @@ import re
 from uuid import uuid4
 from zipfile import BadZipFile
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from openpyxl import Workbook
 from openpyxl.styles import Font
@@ -22,6 +22,8 @@ from core.paths import resource_path, runtime_path
 from core.warehouse_layout import WarehouseLayout
 from core.location_catalog import read_catalog, save_catalog, validate_projects, project_scope, location_code
 from core.settings_scope import resolve_scope, use_scope, current_scope
+from apps.settings_scope import get_scope
+from core import location_borrowing
 from modules.slotting import planning_service as inbound_service
 from modules.picking_path import planning_service as outbound_service
 from modules.picking_path.presentation import summarize_picks
@@ -32,6 +34,25 @@ router = APIRouter(tags=["warehouse-planning"])
 @router.get("/api/warehouse/locations")
 def locations():
     return read_catalog()
+
+
+@router.get("/api/warehouse/locations/borrowing")
+def get_location_borrowing(scope: dict = Depends(get_scope)):
+    try:
+        with use_scope(scope):
+            project, locations = location_borrowing.other_locations(scope)
+            return dict(**location_borrowing.read_settings().model_dump(), project_name=project, locations=locations)
+    except (ValueError, OSError) as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@router.put("/api/warehouse/locations/borrowing")
+def put_location_borrowing(values: location_borrowing.BorrowingSettings, scope: dict = Depends(get_scope)):
+    try:
+        with use_scope(scope):
+            return location_borrowing.save_settings(values, scope).model_dump()
+    except (ValueError, OSError) as error:
+        raise HTTPException(422, str(error)) from error
 
 
 @router.post("/api/warehouse/locations")
@@ -115,7 +136,7 @@ def read_run(run_id: str):
         raise HTTPException(status_code=404, detail="任务不存在")
     result = json.loads(path.read_text(encoding="utf-8"))
     if result.get("operation") == "picking_path":
-        result["pick_summary"] = summarize_picks(result.get("picks", []), within_trip=False)
+        result["pick_summary"] = summarize_picks(result.get("picks", []), within_trip=result.get("storeBatchFlag", 0) == 0)
     return result
 
 
@@ -145,7 +166,8 @@ def download_result_excel(run_id: str):
                            for part in re.split(r"(\d+)", str(row.get(key) or "")))
                      for key in ("order_no", "sku_id", "slot_id"))
     details = result.get("assignments", []) if result["operation"] == "slotting" else result.get("pick_summary", [])
-    for row_index, row in enumerate(sorted(details, key=sort_key), 2):
+    details = sorted(details, key=sort_key) if result["operation"] == "slotting" else details
+    for row_index, row in enumerate(details, 2):
         for column, (key, _) in enumerate(fields, 1):
             value = row.get(key)
             if key == "location_code" and not value:
@@ -247,7 +269,27 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
         # 同一任务只求解一个项目，其他项目库存保留在快照和结果中。
         other_inventory = [r for r in payload.get("inventory", []) if r["project_name"] != project]
         project_inventory = [r for r in payload.get("inventory", []) if r["project_name"] == project]
-        layout.slots = {s: info for s, info in layout.slots.items() if info.get("project_name") == project}
+        own_slots = {s for s, info in layout.slots.items() if info.get("project_name") == project}
+        inventory_slots = {r.get("slot_id") for r in project_inventory}
+        candidates = set(own_slots)
+        if operation == "slotting":
+            borrowing = location_borrowing.read_settings()
+            layout.borrowed_slots = {s for s, info in layout.slots.items() if info.get("project_name")
+                                     and info["project_name"] != project and borrowing.enabled
+                                     and any(r.contains(info) for r in borrowing.ranges)}
+            candidates |= layout.borrowed_slots
+            # 其他项目的库存只作为占用屏障，不能作为追加或混托目标。
+            occupied_elsewhere = {r.get("slot_id") for r in other_inventory
+                                  if number(r.get("base_quantity"), "主单位数量") > 0
+                                  and r.get("warehouse_code") == payload["orders"][0]["warehouse_code"]}
+            candidates -= occupied_elsewhere
+            layout.inbound_allowed = candidates
+            layout.primary_slots = own_slots & candidates
+            layout.borrowed_slots &= candidates
+            result["location_borrowing"] = borrowing.model_dump()
+            request["location_borrowing"] = borrowing.model_dump()
+            (folder / "input.json").write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
+        layout.slots = {s: info for s, info in layout.slots.items() if s in candidates or s in inventory_slots}
         specs = payload.get("specs")
         if specs is None:
             specs = load_specs()["rows"]
@@ -258,6 +300,11 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
             raise ValueError("库存和订单仓库必须与所选配置仓库一致")
         task_service = inbound_service if operation == "slotting" else outbound_service
         result.update(task_service.plan(inventory, orders, capacities, layout, payload, config))
+        if operation == "slotting" and not borrowing.enabled and result.get("unassigned"):
+            message = "本项目可用货位不足，本次入库失败。请在设置页面的货位信息管理中配置可用货位。"
+            result.update(status="failed", message=message, assignments=[], legs=[], total_distance=0,
+                          remaining_inventory=deepcopy(inventory),
+                          unassigned=[{**row, "reason": message} for row in orders])
         result.setdefault("warnings", []).extend(inventory_warnings)
         result["project_name"] = project
         result.setdefault("remaining_inventory", []).extend(other_inventory)
@@ -277,7 +324,7 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
                 result[field] = getattr(error, field)
     result["finished_at"] = datetime.now(timezone.utc).isoformat()
     if operation == "picking_path":
-        result["pick_summary"] = summarize_picks(result.get("picks", []), within_trip=False)
+        result["pick_summary"] = summarize_picks(result.get("picks", []), within_trip=result.get("storeBatchFlag", 0) == 0)
     # Decimal保留为十进制字符串，避免把1瓶回写为1.002瓶。
     text = json.dumps(result, ensure_ascii=False, indent=2, default=lambda x: str(x) if isinstance(x, Decimal) else x)
     (folder / "result.json").write_text(text, encoding="utf-8")

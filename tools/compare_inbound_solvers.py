@@ -119,8 +119,8 @@ def run(case, backend, config, folder, *, copt_session=None, copt_distance_cache
 def compare(a, b):
     """-1表示a更优；箱数精确比较，距离允许1e-7误差。"""
     for av, bv, tolerance in ((-Decimal(a["assigned_boxes"]), -Decimal(b["assigned_boxes"]), 0),
-                              (a["distance"], b["distance"], 1e-7),
-                              (a["preference_violations"], b["preference_violations"], 0)):
+                              (a["preference_violations"], b["preference_violations"], 0),
+                              (a["distance"], b["distance"], 1e-7)):
         if abs(av - bv) > tolerance:
             return -1 if av < bv else 1
     return 0

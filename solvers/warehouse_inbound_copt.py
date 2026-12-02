@@ -11,7 +11,7 @@ from solvers.copt_runtime import load_copt, create_env
 from modules.slotting.inbound_objectives import integer_distance_costs, PREPROCESS_TIMING_FIELDS
 
 
-TIMING_FIELDS = ("import_s", "environment_s", "modeling_s", "quantity_solve_s", "distance_solve_s",
+TIMING_FIELDS = ("import_s", "environment_s", "modeling_s", "quantity_solve_s", "project_solve_s", "distance_solve_s",
                  "preference_solve_s", "combined_solve_s", "result_read_s", "model_release_s", "environment_close_s")
 # result_read_s 的子项，不参与 total_s 的分项加总。
 READ_TIMING_FIELDS = ("variable_read_s",)
@@ -140,7 +140,10 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                                   slot_usage=slot_usage)
         quantity = cp.quicksum(float(groups[i]["row"]["boxes"]) * v for (i, s), v in x.items())
         penalty = cp.quicksum(v for (i, s), v in x.items() if layout.slots[s]["level"] not in preferred_levels(groups[i]))
-        objectives = [("quantity", quantity, COPT.MAXIMIZE), ("distance", distance, COPT.MINIMIZE), ("preference", penalty, COPT.MINIMIZE)]
+        objectives = [("quantity", quantity, COPT.MAXIMIZE), ("preference", penalty, COPT.MINIMIZE), ("distance", distance, COPT.MINIMIZE)]
+        if getattr(layout, "borrowed_slots", set()):
+            borrowed = cp.quicksum(v for (i, s), v in x.items() if s in layout.borrowed_slots)
+            objectives.insert(1, ("project", borrowed, COPT.MINIMIZE))
         costs = None
         if strategy["requested"] == "combined":
             costs, metadata = integer_distance_costs(layout, slot_usage, len(original_groups), deadline,
@@ -151,13 +154,13 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
             if costs is not None:
                 expression_started = perf_counter()
                 try:
-                    combined = cp.quicksum(costs[s] * used for s, used in slot_usage.items()) * strategy["preference_weight"] + penalty
+                    combined = penalty * strategy["preference_weight"] + cp.quicksum(costs[s] * used for s, used in slot_usage.items())
                 finally:
                     expression_seconds = perf_counter() - expression_started
                     timings["combined_expression_s"] += expression_seconds
                     strategy["preprocess_timings"]["combined_expression_s"] += expression_seconds
                 strategy["actual"] = "combined"
-                objectives = [("quantity", quantity, COPT.MAXIMIZE), ("combined", combined, COPT.MINIMIZE)]
+                objectives = [o for o in objectives if o[0] in {"quantity", "project"}] + [("combined", combined, COPT.MINIMIZE)]
         timings["modeling_s"] += perf_counter() - tick
         selected, stages, warnings = [], [], []
         if strategy.get("fallback_reason") and x:
@@ -172,8 +175,8 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                 break
             tick = perf_counter()
             model.setParam(COPT.Param.TimeLimit, remaining)
-            # 数量及距离阶段必须证明最优，才能固定其值进入下一目标。
-            model.setParam(COPT.Param.RelGap, config.get("mip_gap", 0.005) if name == "preference" else 0)
+            # 数量及偏好阶段必须证明最优，才能固定其值进入下一目标。
+            model.setParam(COPT.Param.RelGap, config.get("mip_gap", 0.005) if name == "distance" else 0)
             model.setObjective(objective, sense)
             timings["modeling_s"] += perf_counter() - tick
             tick = perf_counter()
@@ -202,7 +205,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                     if name == "combined":
                         slots = {s for i, s in selected}
                         preference = sum(layout.slots[s]["level"] not in preferred_levels(groups[i]) for i, s in selected)
-                        expected = sum(costs[s] for s in slots) * strategy["preference_weight"] + preference
+                        expected = preference * strategy["preference_weight"] + sum(costs[s] for s in slots)
                         if abs(expected - value) > 1e-4:
                             raise RuntimeError("合并目标值与整数方案校验不一致")
                         proven = proven and abs(value - bound) < 1e-4
@@ -210,7 +213,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                             proven_optimal=proven, solve_time_s=stage_seconds, variable_read_s=variable_seconds)
                         # 保留三个业务目标字段；组合目标界不能拆成两个独立目标界。
                         distance_value = sum(layout.leg("STAGING", s)["distance"] for s in slots)
-                        for logical_name, logical_value in (("distance", distance_value), ("preference", preference)):
+                        for logical_name, logical_value in (("preference", preference), ("distance", distance_value)):
                             stages.append(dict(name=logical_name, status=status, objective=logical_value,
                                 best_bound=logical_value if proven else None, mip_gap=0 if proven else None,
                                 proven_optimal=proven, derived_from="combined"))
@@ -227,7 +230,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
             if not proven:
                 warnings.append(f"{name}阶段未证明最优，返回当前可行方案")
                 break
-            if name not in {"preference", "combined"}:
+            if name not in {"distance", "combined"}:
                 tick = perf_counter()
                 model.addConstr(objective == value)
                 timings["modeling_s"] += perf_counter() - tick

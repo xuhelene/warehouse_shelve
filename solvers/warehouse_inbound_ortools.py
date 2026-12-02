@@ -24,7 +24,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
     groups, occupied, empty, allow_mix = prepare_groups(
         inventory, orders, capacities, layout, grades, deadline,
     )
-    if use_matching and groups and not allow_mix:
+    if use_matching and groups and not allow_mix and not getattr(layout, "borrowed_slots", set()):
         matched = match(groups, empty, layout, deadline)
         if matched is not None:
             selected, stages = matched
@@ -47,7 +47,11 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
                         if layout.slots[s]["level"] not in preferred_levels(groups[i]))
     selected, stages, warnings = [], [], []
     params = pywraplp.MPSolverParameters()
-    for name, objective in (("quantity", quantity), ("distance", distance), ("preference", penalty)):
+    objectives = [("quantity", quantity), ("preference", penalty), ("distance", distance)]
+    if getattr(layout, "borrowed_slots", set()):
+        borrowed = model.Sum(v for (i, s), v in x.items() if s in layout.borrowed_slots)
+        objectives.insert(1, ("project", borrowed))
+    for name, objective in objectives:
         if not x:
             stages.append(dict(name=name, status=model.OPTIMAL, objective=0, best_bound=0, mip_gap=0, trivial=True, proven_optimal=True, solve_time_s=0))
             continue
@@ -78,7 +82,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
             warnings.append("达到时间上限，保留前一阶段可行方案")
             break
         stage_model.SetTimeLimit(max(1, int(remaining * 1000)))
-        params.SetDoubleParam(params.RELATIVE_MIP_GAP, config.get("mip_gap", 0.005) if name == "preference" else 0)
+        params.SetDoubleParam(params.RELATIVE_MIP_GAP, config.get("mip_gap", 0.005) if name == "distance" else 0)
         solve_started = perf_counter()
         status = stage_model.Solve(params)
         stage_seconds = perf_counter() - solve_started
@@ -98,7 +102,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
         if status != model.OPTIMAL or gap > 1e-8:
             warnings.append(f"{name}阶段未证明最优，返回当前可行方案")
             break
-        if name != "preference":
+        if name != "distance":
             model.Add(objective == value)
     if not stages:
         raise TimeoutError("入库建模达到时间上限，未生成可行方案")

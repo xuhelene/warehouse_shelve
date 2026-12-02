@@ -66,7 +66,10 @@ class WarehouseLayout:
     def leg(self, start, end):
         a, b = self.slots.get(start), self.slots.get(end)
         distance, path = self.shortest(a["node"] if a else start, b["node"] if b else end)
-        vertical = abs((a["level"] - 1 if a else 0) - (b["level"] - 1 if b else 0)) * 1.7 * self.layer_weight
+        height_a, height_b = (a["level"] - 1 if a else 0), (b["level"] - 1 if b else 0)
+        moves = a and b and (a["rack"], a["column"]) != (b["rack"], b["column"])
+        levels = height_a + height_b if moves else abs(height_a - height_b)
+        vertical = levels * 1.7 * self.layer_weight
         return dict(start=start, end=end, distance=distance + vertical,
                     horizontal_distance=distance, vertical_distance=vertical,
                     path=[self.nodes[n] for n in path])

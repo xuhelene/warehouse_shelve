@@ -1,10 +1,14 @@
 (() => {
   'use strict';
   const $=id=>document.querySelector('#algorithm-settings #'+id), defaults={backend:'heuristic',time_limit_s:60,threads:8,mip_gap:0.005};
-  let current='slotting', drafts={}, saved={}, loaded=false, busy=false, persisted=false, version=0;
+  let current='slotting', drafts={}, saved={}, loaded=false, busy=false, persisted=false, version=0, generation=0;
   const names={slotting:'入库推荐',picking_path:'拣货路径推荐'};
-  function capture(){if(loaded)drafts[current]={backend:$('backend').value,time_limit_s:Number($('time-limit').value),threads:Number($('threads').value),mip_gap:current==='slotting'?Number($('gap').value)/100:drafts[current].mip_gap,...(current==='picking_path'?{heuristic_algorithm:$('heuristic-algorithm').value}: {})};}
-  function changed(){return JSON.stringify(drafts[current])!==JSON.stringify(saved[current]);}
+  function capture(){if(loaded){const gap=drafts[current].mip_gap;
+    drafts[current]={backend:$('backend').value,time_limit_s:Number($('time-limit').value),threads:Number($('threads').value),
+      mip_gap:current==='slotting'&&Number($('gap').value)!==Number((gap*100).toFixed(8))?Number($('gap').value)/100:gap,
+      ...(current==='picking_path'?{heuristic_algorithm:$('heuristic-algorithm').value}: {})};}}
+  function same(a,b){return [...new Set([...Object.keys(a||{}),...Object.keys(b||{})])].every(key=>a?.[key]===b?.[key]);}
+  function changed(){return !same(drafts[current],saved[current]);}
   function support(){
     const backend=$('backend').value, picking=current==='picking_path', heuristic=picking&&backend==='heuristic';
     $('threads-field').hidden=heuristic;$('threads').disabled=heuristic;
@@ -65,11 +69,14 @@
     }catch(error){$('algorithm-status').textContent='保存失败：'+error.message;}
     finally{busy=false;window.settingsContext.lock(false);$('defaults').disabled=false;support();}
   };
-  async function load(){loaded=false;$('save').disabled=true;try{
+  async function load(){const requestId=++generation;loaded=false;drafts={};saved={};$('save').disabled=true;try{
     const response=await fetch('/whshelve/api/settings'+window.settingsContext.query());const data=await response.json();if(!response.ok)throw new Error(data.detail||'请求失败');
+    if(requestId!==generation)return;
     saved={slotting:{...data.slotting},picking_path:{...data.picking_path}};drafts={slotting:{...data.slotting},picking_path:{...data.picking_path}};persisted=data.persisted;version=data.version;loaded=true;render();
-  }catch(error){$('algorithm-status').textContent='配置读取失败：'+error.message+' 请刷新重试。';}}
-  window.settingsContext.guards.push(()=>{capture();return loaded&&!busy&&['slotting','picking_path'].every(module=>JSON.stringify(drafts[module])===JSON.stringify(saved[module]));});
+  }catch(error){if(requestId===generation)$('algorithm-status').textContent='配置读取失败：'+error.message+' 可切换项目重试。';}}
+  const canSwitch=()=>{capture();return !busy&&['slotting','picking_path'].every(module=>same(drafts[module],saved[module]));};
+  canSwitch.message=()=>busy?'算法设置正在保存，请等待完成后再切换。':'算法设置有未保存修改，请先保存对应的入库或拣货配置后再切换。';
+  window.settingsContext.guards.push(canSwitch);
   window.addEventListener('settings-scope-changed',load);
   window.settingsContext.ready.then(load);
 })();

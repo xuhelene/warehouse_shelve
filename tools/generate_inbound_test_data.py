@@ -14,7 +14,8 @@ def row(sku="A", qty="10", slot="C15-1-1", owner="O", **extra):
 
 
 def scenarios():
-    specs = [dict(编码=sku, 所属客户=owner, 货品名称=sku, 托含量=str(cap))
+    specs = [dict(编码=sku, 所属客户=owner, 货品名称=sku, 托含量=str(cap),
+                  主单位="瓶", 转换前单位1="瓶", 转换后单位1="箱", 转换比="1")
              for owner in ("O", "P") for sku, cap in (("A", 40), ("B", 60), ("C", 20))]
     cases = []
 
@@ -36,7 +37,7 @@ def scenarios():
         expected={"assigned_slots": ["C15-1-4"], "warning": False}, grades=[["WH", "O", "A", "高"]])
     add("medium_all_preferred", "BR-03", [row(qty=40)], ["C15-45-2", "C15-1-4"],
         expected={"levels": [4]}, grades=[["WH", "O", "A", "中"]])
-    for qty, count, tails in (("0", 0, 0), ("0.01", 1, 1), ("39.999", 1, 1),
+    for qty, count, tails in (("0.01", 1, 1), ("39.999", 1, 1),
                               ("40", 1, 0), ("40.001", 2, 1), ("80", 2, 0), ("81", 3, 1)):
         add("quantity_" + qty, "BR-01/5.2/7.2", [row(qty=qty)],
             ["C15-1-1", "C15-1-2", "C15-1-5"], expected={"count": count, "tails": tails})

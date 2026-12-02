@@ -88,6 +88,7 @@ def _route(rows, capacities, layout, task, distance, deadline=None, emit=False):
             if emit:
                 boxes = quantity / row["conversion_ratio"]
                 detail = {**row, **layout.slots[row["slot_id"]], "task": task, "trip": len(trips) + 1,
+                          **{k: row[k] for k in ("project_name", "project_code") if k in row},
                           "boxes": boxes, "base_quantity": quantity, "quantity": boxes, "unit": "箱"}
                 picks.append(detail)
                 leg = layout.leg(current, row["slot_id"])

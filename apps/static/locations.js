@@ -32,6 +32,7 @@
     try {
       const body = new FormData(); body.append('file', file);
       await request({method: 'POST', body});
+      window.dispatchEvent(new Event('locations-catalog-changed'));
       $('status').textContent += ' · 已保存，请刷新推荐页面以加载新货位信息';
     } catch (error) { $('status').textContent = error.message; }
     finally { $('file').disabled = false; $('file').value = ''; }

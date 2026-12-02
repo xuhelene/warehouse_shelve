@@ -3,10 +3,10 @@
   const $=id=>document.getElementById(id),run=location.pathname.split('/').pop();
   const fullCode=id=>{const m=/^C(\d+)-(\d+)-(\d+)$/.exec(id);return m?'01406-03-C-'+m[1].padStart(2,'0')+'-'+m[3].padStart(2,'0')+'-'+m[2].padStart(3,'0'):id;};
   const fields=[['order_no','关联单号'],['owner_code','货主'],['sku_id','SKU'],['name','名称'],['location_code','货位'],['level','层'],['timestamp','入库时间'],['base_quantity','主单位数量'],['base_unit','主单位'],['boxes','箱数'],['tail','尾板'],['mixed','混托'],['appended','追加'],['grade','周转等级'],['trip','送出口趟次'],['project_name','项目']];
-  function table(id,rows,columns){
+  function table(id,rows,columns,formatBoxes=false){
     const target=$(id),head=target.createTHead().insertRow();
     columns.forEach(([,label])=>{const cell=document.createElement('th');cell.textContent=label;head.append(cell);});
-    const body=target.createTBody();rows.forEach(row=>{const line=body.insertRow();columns.forEach(([key])=>{line.insertCell().textContent=typeof row[key]==='boolean'?(row[key]?'是':'否'):row[key]??'—';});});
+    const body=target.createTBody();rows.forEach(row=>{const line=body.insertRow();columns.forEach(([key])=>{const value=row[key];line.insertCell().textContent=formatBoxes&&key==='boxes'&&value!=null?Number(value).toFixed(3):typeof value==='boolean'?(value?'是':'否'):value??'—';});});
   }
   try{
     const response=await fetch('/whshelve/api/warehouse/runs/'+run),data=await response.json();if(!response.ok)throw new Error(data.detail||'读取失败');
@@ -24,17 +24,20 @@
     $('warnings').textContent=(data.warnings||[]).filter(warning=>warning!=='启发式为单线程；threads及mip_gap不生效，结果不保证全局最优。'&&!/未采用偏好层，按上架量及距离目标分配|偏好层不足，按距离退让/.test(warning)).join('\n');
     $('download').textContent='下载 Excel 表格';$('download').href='/whshelve/api/warehouse/runs/'+run+'/excel';$('download').download=run+'.xlsx';
     const details=[...(data.assignments||data.pick_summary||data.picks||[])];
-    if(data.operation==='picking_path')$('details-title').textContent='拣货汇总（同货主、同货位、同 SKU 合并，共 '+details.length+' 条）';
-    details.sort((a,b)=>{
+    const outbound=data.operation==='picking_path';
+    const detailFields=outbound?[...fields.filter(([key])=>!['grade','mixed','appended'].includes(key)),['mixed','混托'],['appended','追加']]:fields;
+    if(data.operation==='picking_path')$('details-title').textContent=(data.storeBatchFlag===1?'波次拣货汇总（按趟次展示，同趟同货主、同货位、同 SKU 合并':'按订单拣货明细（按上传订单顺序、趟次展示')+'，共 '+details.length+' 条）';
+    if(data.operation==='picking_path')details.sort((a,b)=>Number(a.trip)-Number(b.trip));
+    else details.sort((a,b)=>{
       for(const key of ['order_no','sku_id','slot_id']){
         const comparison=String(a[key]??'').localeCompare(String(b[key]??''),'zh-CN',{numeric:true});
         if(comparison)return comparison;
       }
       return 0;
     });
-    table('details-table',details,fields);
+    table('details-table',details,detailFields,outbound);
     table('inventory-table',data.remaining_inventory||[],[...fields.slice(0,10),['project_name','项目']]);
-    const outbound=data.operation==='picking_path',missing=outbound?(data.shortages||[]):(data.unassigned||[]);
+    const missing=outbound?(data.shortages||[]):(data.unassigned||[]);
     $('shortages-card').hidden=!missing.length;
     $('shortages-title').textContent=(outbound?'缺货明细':'未分配明细')+'（'+missing.length+' 条）';
     $('shortages-link').hidden=!missing.length;

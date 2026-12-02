@@ -26,8 +26,9 @@ def prepare_groups(inventory, orders, capacities, layout, grades, deadline=float
             grade = grades.get((row["warehouse_code"], row["owner_code"], row["sku_id"]), "低")
             groups.append(dict(row=detail, cap=cap, tail=detail["boxes"] < cap, grade=grade))
             remaining -= quantity
-    empty = set(layout.slots) - occupied.keys()
-    allow_mix = len(groups) > len(empty) or sum(g["tail"] for g in groups) > sum(layout.slots[s]["level"] == 1 for s in empty)
+    empty = set(getattr(layout, "inbound_allowed", layout.slots)) - occupied.keys()
+    primary_empty = empty & getattr(layout, "primary_slots", empty)
+    allow_mix = len(groups) > len(primary_empty) or sum(g["tail"] for g in groups) > sum(layout.slots[s]["level"] == 1 for s in primary_empty)
     return groups, occupied, empty, allow_mix
 
 
@@ -93,10 +94,11 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
             if slot not in empty:
                 if not (allow_mix and group["tail"] and info["level"] == 1 and rows
                         and len({r["sku_id"] for r in rows}) == 1
+                        and all(r.get("project_name") == row.get("project_name") for r in rows)
                         and rows[0]["owner_code"] == row["owner_code"]):
                     continue
-                old_cap = capacities[rows[0]["owner_code"], rows[0]["sku_id"]]
-                if sum(r["boxes"] for r in rows) >= old_cap:
+                old_cap = capacities.get((rows[0]["owner_code"], rows[0]["sku_id"]))
+                if old_cap is None or sum(r["boxes"] for r in rows) >= old_cap:
                     continue
             if not group["tail"] and info["level"] == 1:
                 continue
@@ -130,7 +132,8 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
             a = groups[i]["row"]
             for j in indices[pos + 1:]:
                 b = groups[j]["row"]
-                if a["owner_code"] != b["owner_code"] or a["sku_id"] == b["sku_id"]:
+                if (a.get("project_name") != b.get("project_name")
+                        or a["owner_code"] != b["owner_code"] or a["sku_id"] == b["sku_id"]):
                     add(x[i, slot] + x[j, slot] <= 1)
         rows = occupied.get(slot, [])
         stock_boxes = sum((r["boxes"] for r in rows), Decimal(0))
@@ -147,7 +150,7 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
 def preferred_levels(group):
     if group["tail"]:
         return {1}
-    return {"高": {2}, "中": {2, 3, 4}}.get(group["grade"], {5})
+    return {"高": {2}, "中": {2, 3, 4}, "无": {2, 3, 4, 5}}.get(group["grade"], {5})
 
 
 def build_result(inventory, layout, groups, occupied, allow_mix, selected, stages, warnings, started, backend):
@@ -159,6 +162,7 @@ def build_result(inventory, layout, groups, occupied, allow_mix, selected, stage
         for i in indices:
             group = groups[i]
             row = {**group["row"], **layout.slots[slot], "tail": group["tail"], "grade": group["grade"], "mixed": mixed,
+                   **{k: group["row"][k] for k in ("project_name", "project_code") if k in group["row"]},
                    "appended": slot in occupied, "quantity": group["row"]["boxes"], "unit": "箱"}
             assignments.append(row)
     chosen = {i for i, s in selected}
@@ -166,7 +170,7 @@ def build_result(inventory, layout, groups, occupied, allow_mix, selected, stage
     for slot, rows in occupied.items():
         if len({r["sku_id"] for r in rows}) > 1 and layout.slots[slot]["level"] != 1:
             warnings.append(f"现存混托货位{slot}不在第1层，保留占用且不追加货物；需另行移库处理")
-    optimal = len(stages) == 3 and all(stage.get("proven_optimal", False) for stage in stages)
+    optimal = len(stages) == 3 + bool(getattr(layout, "borrowed_slots", set())) and all(stage.get("proven_optimal", False) for stage in stages)
     return dict(status="partial" if unassigned else "feasible",
                 optimality="optimal" if optimal else "not_proven", assignments=assignments,
                 remaining_inventory=deepcopy(inventory) + deepcopy(assignments), unassigned=unassigned,

@@ -3,7 +3,7 @@ const fs = require('fs');
 const vm = require('vm');
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
-async function check(offline = false, shortage = false, selectedProject = '12', mixed = false) {
+async function check(offline = false, shortage = false, selectedProject = '12', mixed = false, batch = false) {
   const elements = new Map(), listeners = {}, requests = [];
   const get = id => {
     if (!elements.has(id)) elements.set(id, {
@@ -17,6 +17,10 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
     return elements.get(id);
   };
   const samples = ['inventory', 'orders'].map(kind => ({dataset: {sample: kind}}));
+  if(batch){
+    assert(/<input\b[^>]*id="batch"[^>]*\bchecked\b/.test(fs.readFileSync('apps/static/picking-path.html','utf8')));
+    get('batch').checked=true;
+  }
   const window = {
     addEventListener(event, fn) { (listeners[event] ||= []).push(fn); },
     dispatchEvent(event) { for (const fn of listeners[event.type] || []) fn(event); },
@@ -68,6 +72,14 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
   }
   assert.equal(requests[0].orders.length,1,'选择具体项目时只提交该项目订单');
   assert.equal(requests[0].orders[0].project_name,'老窖城配项目');
+  assert.equal(requests[0].storeBatchFlag,batch?1:0);
+  if(batch){
+    get('batch').checked=false;
+    get('batch').onchange();
+    await get('plan').onclick();
+    assert.equal(requests[1].storeBatchFlag,0);
+    assert.deepEqual(requests[1].orders,requests[0].orders,'切换按单/波次不改变订单');
+  }
   if (shortage) {
     assert.equal(get('message').textContent, '存在缺货，缺货详细信息请查看结果页面\n已输出可满足部分 · 76.10 米');
     assert.equal(elements.has('shortage-summary'), false, '规划页不再创建缺货清单');
@@ -82,4 +94,4 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
   assert.equal(window.warehouseConfigScope, null);
   console.log('Slotting configuration readiness checks passed');
 }
-(async () => { await check(); await check(true); await check(false, true); await check(false,false,'ALL'); await check(false,false,'ALL',true); await check(false,false,'12',true); })().catch(error => { console.error(error); process.exitCode = 1; });
+(async () => { await check(); await check(true); await check(false, true); await check(false,false,'ALL'); await check(false,false,'ALL',true); await check(false,false,'12',true); await check(false,false,'12',false,true); })().catch(error => { console.error(error); process.exitCode = 1; });

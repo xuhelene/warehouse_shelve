@@ -1,3 +1,5 @@
+name: warehouse-shelve
+
 services:
   warehouse:
     image: warehouse-shelve:linux-amd64

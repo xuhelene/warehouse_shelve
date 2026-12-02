@@ -1,6 +1,6 @@
 (() => {
   const get = id => document.getElementById(`business-${id}`);
-  let rules = [], catalog, busy = true, dirty = false;
+  let rules = [], catalog, busy = true, dirty = false, saving = false, generation = 0;
   const fields = [['rack', '行（货架排号）', 14, 16], ['column', '列', 1, 45], ['level', '层', 1, 5]];
   for (const [key, label, min, max] of fields) {
     const range = document.createElement('fieldset'); range.className = 'rule-range';
@@ -85,26 +85,33 @@
     get('dialog').close();
   };
   get('save').onclick = async () => {
-    busy = true; window.settingsContext.lock(true); render(); state('正在保存…');
+    busy = true; saving = true; window.settingsContext.lock(true); render(); state('正在保存…');
     try {
       const data = await request({method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rules})});
       rules = data.rules; dirty = false; state('已保存，下次货位推荐生效');
     } catch (error) { state(`保存失败：${error.message}`); }
-    finally { busy = false; window.settingsContext.lock(false); render(); state(get('status').textContent); }
+    finally { busy = false; saving = false; window.settingsContext.lock(false); render(); state(get('status').textContent); }
   };
   window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
   async function load() {
+    const requestId = ++generation;
+    rules=[];catalog=undefined;dirty=false;
     busy = true; state('正在读取当前组合配置…');
     get('rows').replaceChildren();
     try {
       const [data, response] = await Promise.all([request(), fetch('/whshelve/api/business-settings/catalog')]);
-      catalog = await response.json();
-      if (!response.ok) throw Error(catalog.detail);
+      const nextCatalog = await response.json();
+      if (requestId !== generation) return;
+      if (!response.ok) throw Error(nextCatalog.detail);
+      catalog = nextCatalog;
       rules = data.rules; dirty = false;
       busy = false; updateChoices(); render(); state('配置已读取');
-    } catch (error) { state(`读取失败，请刷新重试：${error.message}`); }
+    } catch (error) { if(requestId === generation)state(`读取失败，可切换项目重试：${error.message}`); }
+    finally { if(requestId === generation){busy=false;state(get('status').textContent);if(!catalog){get('add').disabled=true;get('open').disabled=true;}} }
   }
-  window.settingsContext.guards.push(() => !busy && !dirty);
+  const canSwitch = () => !saving && !dirty;
+  canSwitch.message = () => saving ? '业务配置正在保存，请等待完成后再切换。' : '业务配置有未保存修改，请先保存业务配置后再切换。';
+  window.settingsContext.guards.push(canSwitch);
   window.addEventListener('settings-scope-changed', load);
   window.settingsContext.ready.then(load);
 })();

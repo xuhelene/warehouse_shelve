@@ -1,5 +1,6 @@
 """本地货位主数据；项目名称用于关联，平台项目编码原样保留。"""
 from io import BytesIO
+from decimal import Decimal, InvalidOperation
 import json
 import re
 import threading
@@ -93,14 +94,27 @@ def validate_projects(inventory, orders, layout):
             raise ValueError("库存或订单缺少项目名称")
         if row["project_name"] not in projects:
             raise ValueError(f"未维护项目货位：{row['project_name']}")
+    occupied_projects = {}
     for row in inventory:
         if row.get("location_code") in {"E001", "WH0302djhw"} or row.get("slot_id") in {"E001", "WH0302djhw"}:
             continue
         if row.get("staging") or not row.get("slot_id"):
             continue
         record = catalog.get((row["warehouse_code"], row["slot_id"]))
-        if not record or record["project_name"] != row["project_name"]:
-            raise ValueError(f"库存项目与货位归属不一致：{row.get('location_code', row['slot_id'])}")
+        if not record:
+            raise ValueError(f"库存货位未维护：{row.get('location_code', row['slot_id'])}")
+        # 已借用库存不受当前借用开关影响；正常货位始终禁止跨项目混托。
+        try:
+            quantity = Decimal(str(row.get("base_quantity", 0)))
+            if not quantity.is_finite() or quantity < 0:
+                raise ValueError("库存主单位数量必须为非负有限数值")
+        except InvalidOperation:
+            raise ValueError("库存主单位数量无效") from None
+        if quantity > 0:
+            key = (row["warehouse_code"], row["slot_id"])
+            occupied_projects.setdefault(key, set()).add(row["project_name"])
+            if len(occupied_projects[key]) > 1:
+                raise ValueError(f"货位{row['slot_id']}包含不同项目，禁止跨项目混托")
     for slot, info in layout.slots.items():
         record = catalog.get((orders[0]["warehouse_code"], slot))
         if record:

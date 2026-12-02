@@ -13,6 +13,11 @@ from core.warehouse_layout import WarehouseLayout
 OLD, NEW = "老窖城配项目", "泸州荆楚项目"
 
 
+@pytest.fixture(autouse=True)
+def synthetic_owner(monkeypatch):
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name="O", aliases=[]))
+
+
 def item(project=OLD, slot="C15-1-1", qty="10"):
     return dict(project_name=project, project_code="ZWLWH-XM009" if project==OLD else "",
         sku_id="A", name="A", owner_code="O", warehouse_code="WH01", order_no="SO",
@@ -24,7 +29,8 @@ def item(project=OLD, slot="C15-1-1", qty="10"):
 def request(project=OLD):
     return dict(settings_scope=dict(org_code="12", warehouse_code="WH01", project_code="ALL"),
         inventory=[item(OLD), item(NEW, "C16-1-1", "30")], orders=[item(project, qty="15")],
-        specs=[dict(编码="A", 货品名称="A", 托含量="40")])
+        specs=[dict(编码="A", 货品名称="A", 托含量="40", 主单位="瓶",
+                    转换前单位1="瓶", 转换比="1", 转换后单位1="箱")])
 
 
 @pytest.fixture
@@ -51,9 +57,10 @@ def test_upload_retains_project_and_rejects_missing_project():
         load_input("orders", frame.to_csv(index=False).encode(), "orders.csv")
 
 
-def test_inventory_must_match_location_project():
-    with pytest.raises(ValueError, match="归属不一致"):
-        validate_projects([item(OLD,"C16-1-1")],[item()],WarehouseLayout())
+def test_borrowed_inventory_keeps_original_project():
+    stock = [item(OLD, "C16-1-1")]
+    validate_projects(stock, [item()], WarehouseLayout())
+    assert stock[0]["project_name"] == OLD
 
 
 @pytest.mark.parametrize("project,fulfilled,shortage", [(OLD,"10","5"),(NEW,"15","0")])

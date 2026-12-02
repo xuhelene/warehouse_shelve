@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\xuhel\\PycharmProjects\\warehouse_shelve\\.archify\\workflow-inbound-slotting-20261201-094608\\candidate.json",
+    "sha256": "c2af9341118bdd8e0b1761c21e8466c7b0f78cbfa12359141e15fda40d5219cd",
+    "bytes": 12180
+  },
+  "artifact": {
+    "path": "C:\\Users\\xuhel\\PycharmProjects\\warehouse_shelve\\.archify\\workflow-inbound-slotting-20261201-094608\\inbound-slotting.html",
+    "sha256": "caeac736f753114fdc3079b5c48d4b6c5ac17224c1776f61a9976caf8df68f93",
+    "bytes": 957844
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\xuhel\\PycharmProjects\\warehouse_shelve\\.archify\\workflow-inbound-slotting-20261201-094608\\inbound-slotting.finalize.json",
+    "summaryReceipt": "C:\\Users\\xuhel\\PycharmProjects\\warehouse_shelve\\.archify\\workflow-inbound-slotting-20261201-094608\\inbound-slotting.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\xuhel\\PycharmProjects\\warehouse_shelve\\.archify\\workflow-inbound-slotting-20261201-094608\\inbound-slotting.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "53f3735143db63ed50661218cba79cb648f3ba9c",
+    "count": 28
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.3",
+    "availableVersion": "3.3.3",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-01T01:47:11.979Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 7448,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

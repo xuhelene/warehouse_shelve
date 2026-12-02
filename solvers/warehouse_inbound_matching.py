@@ -30,9 +30,9 @@ def match(groups, empty, layout, deadline):
     quantities = [Fraction(g["row"]["boxes"]) for g in groups]
     quantity_scale = lcm(*(q.denominator for q in quantities))
     count = len(groups)
-    distance_weight = count + 1
-    # 一单位箱数优先于全部距离和层位代价，一单位距离优先于全部层位代价。
-    quantity_weight = count * (max(distance_costs.values(), default=0) * distance_weight + 1) + 1
+    preference_weight = metadata["preference_weight"]
+    # 一单位箱数优先于全部层位和距离代价，一次偏好改善优先于全部距离变化。
+    quantity_weight = count * (preference_weight + max(distance_costs.values(), default=0)) + 1
     skipped_costs = [int(q * quantity_scale) * quantity_weight for q in quantities]
     # OR-Tools 的弧费用和总费用使用有符号 64 位整数。
     if sum(skipped_costs) + quantity_weight >= 1 << 60:
@@ -51,7 +51,7 @@ def match(groups, empty, layout, deadline):
                 continue
             level = layout.slots[slot]["level"]
             if group["tail"] or level != 1:
-                cost = distance_costs[slot] * distance_weight + (level not in preferred)
+                cost = (level not in preferred) * preference_weight + distance_costs[slot]
                 arc = flow.add_arc_with_capacity_and_unit_cost(i, j, 1, cost)
                 assignment_arcs[arc] = (i, slot)
     for j in range(count, sink):
@@ -64,9 +64,9 @@ def match(groups, empty, layout, deadline):
     selected = [key for arc, key in assignment_arcs.items() if flow.flow(arc)]
     values = (
         sum((groups[i]["row"]["boxes"] for i, _ in selected), 0),
-        float(sum((distance_costs[s] * distance_unit for _, s in selected), Fraction(0))),
         sum(layout.slots[s]["level"] not in preferred_levels(groups[i]) for i, s in selected),
+        float(sum((distance_costs[s] * distance_unit for _, s in selected), Fraction(0))),
     )
     stages = [dict(name=name, status=0, objective=float(value), best_bound=float(value), mip_gap=0, proven_optimal=True)
-              for name, value in zip(("quantity", "distance", "preference"), values)]
+              for name, value in zip(("quantity", "preference", "distance"), values)]
     return selected, stages

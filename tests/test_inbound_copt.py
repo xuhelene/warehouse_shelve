@@ -84,11 +84,11 @@ def test_box_priority_over_tail_count(engine):
     assert result["assignments"][0]["sku_id"] == "B"
 
 
-def test_distance_before_preference(engine):
+def test_preference_before_distance(engine):
     case = scenarios()[0]
     case.update(orders=[row(qty=40)], inventory=[], slots=["C15-45-2", "C15-1-3"], grades=[["WH", "O", "A", "高"]])
     result = execute(case)
-    assert result["assignments"][0]["slot_id"] == "C15-1-3"
+    assert result["assignments"][0]["slot_id"] == "C15-45-2"
     assert not any("偏好层" in warning for warning in result["warnings"])
 
 
@@ -133,11 +133,19 @@ def managed_copt_runtime():
 
 def test_service_routes_copt_and_saves_failure(engine, tmp_path, monkeypatch, managed_copt_runtime):
     from apps import warehouse_service
-    from core import sku_turnover
+    from core import sku_turnover, location_catalog, business_settings
     monkeypatch.setattr(sku_turnover, "read_latest", lambda: None)
     config = dict(backend="copt", time_limit_s=10, threads=1, mip_gap=0)
     settings = dict(slotting=config, picking_path=dict(backend="heuristic", time_limit_s=10))
     case = scenarios()[0]
+    case["settings_scope"] = dict(org_code="12", warehouse_code="WH01", project_code="12")
+    for order in case["orders"]:
+        order.update(project_name="老窖城配项目", warehouse_code="WH01")
+    monkeypatch.setattr(location_catalog, "read_catalog", lambda: dict(rows=[
+        dict(warehouse_code="WH01", slot_id=s, project_name="老窖城配项目",
+             location_code=location_catalog.location_code(s)) for s in case["slots"]]))
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name="O", aliases=[]))
+    monkeypatch.setattr(business_settings, "read_settings", lambda: business_settings.BusinessSettings())
     result = warehouse_service.plan("slotting", case, output_root=tmp_path, settings=settings)
     assert result["status"] == "feasible"
     assert result["backend"] == "copt"

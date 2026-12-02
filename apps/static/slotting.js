@@ -3,12 +3,25 @@
   const $ = id => document.getElementById(id), state = {inventory:null, orders:null, specs:null, result:null};
   let busy=false, locationRows=[];
   const fullCode=id=>{const m=/^C(\d+)-(\d+)-(\d+)$/.exec(id);return m?'01406-03-C-'+m[1].padStart(2,'0')+'-'+m[3].padStart(2,'0')+'-'+m[2].padStart(3,'0'):id;};
-  function visibleLocations(){const selection=window.warehouseConfigScope;return locationRows.filter(r=>!selection||selection.project_code==='ALL'||(r.project_name==='老窖城配项目'?'12':r.project_name)===selection.project_code);}
+  function visibleLocations(){
+    const selection=window.warehouseConfigScope;
+    const sameProject=row=>!selection||selection.project_code==='ALL'||(row.project_name==='老窖城配项目'?'12':row.project_name)===selection.project_code;
+    const borrowed=new Set([...(state.inventory?.rows||[]).filter(row=>sameProject(row)&&Number(row.base_quantity)>0),
+      ...(state.result?.assignments||state.result?.picks||[])].map(row=>row.slot_id));
+    return locationRows.filter(row=>(!selection||row.warehouse_code===selection.warehouse_code)&&(sameProject(row)||borrowed.has(row.slot_id)));
+  }
   fetch('/whshelve/api/warehouse/locations').then(r=>{if(!r.ok)throw Error('货位主数据加载失败');return r.json();}).then(data=>{locationRows=data.rows;syncLayout();}).catch(e=>{$('layout-status').textContent=e.message;});
   function ready(){ $('plan').disabled=busy||!state.inventory||!state.orders||!selectedScope(); }
   function invalidate(){state.result=null;const tools=document.querySelector('.route-tools');if(tools)tools.hidden=true;$('result').disabled=true;ready();}
   const apiBase = document.body.dataset.apiBase || '/whshelve/api/slotting';
   const ordersTitle = document.body.dataset.ordersTitle || '入库订单信息';
+  async function readResponse(response) {
+    let data;
+    try { data = await response.json(); }
+    catch { throw new Error('服务器返回无效响应（HTTP '+response.status+'），请稍后重试'); }
+    if(!response.ok)throw new Error(typeof data?.detail==='string'?data.detail:'请求失败（HTTP '+response.status+'）');
+    return data;
+  }
   const frame = $('layout');
   function syncLayout() {
     const preview = frame.contentWindow?.warehousePreview;
@@ -86,8 +99,7 @@
       const options = file ? {method:'POST',body:new FormData()} : {};
       if(file)options.body.append('file',file);
       const response=await fetch(apiBase+'/inputs/'+kind+(file?'':'/sample'),options);
-      const data=await response.json();
-      if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'文件解析失败');
+      const data=await readResponse(response);
       state[kind]=data;
       if(kind==='orders')showAlgorithm();
       invalidate();
@@ -103,8 +115,7 @@
     const file=event.target.files[0];if(!file)return;
     try{
       const body=new FormData();body.append('file',file);
-      const response=await fetch('/whshelve/api/warehouse/specs',{method:'POST',body});const data=await response.json();
-      if(!response.ok)throw new Error(data.detail||'规格加载失败');
+      const response=await fetch('/whshelve/api/warehouse/specs',{method:'POST',body});const data=await readResponse(response);
       state.specs=data;$('specs-status').textContent=data.filename+' · '+data.count+' 条';invalidate();
     }catch(error){$('specs-status').textContent=error.message;}
     event.target.value='';
@@ -124,7 +135,7 @@
       if(!payload.settings_scope)throw new Error('仓库配置尚未加载或保存完成，请等待配置成功后重试');
       if(state.specs)payload.specs=state.specs.rows;
       const response=await fetch(apiBase+'/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-      const data=await response.json();if(!response.ok)throw new Error(data.detail||'规划失败');
+      const data=await readResponse(response);
       state.result=data;$('result').disabled=false;
       const message=data.status==='partial'&&data.shortages?.length?'存在缺货，缺货详细信息请查看结果页面\n已输出可满足部分':data.message;
       $('message').textContent=message+(data.total_distance!=null?' · '+Number(data.total_distance).toFixed(2)+' 米':'');
@@ -132,6 +143,7 @@
       if(data.status!=='failed'){
         const targets=[...new Set((data.assignments||data.picks||[]).map(row=>row.slot_id))];
         const preview=frame.contentWindow?.warehousePreview;
+        preview?.setProjectSlots?.([...visibleLocations().map(row=>row.slot_id),'E001']);
         // 将米制求解节点映射到示意图；保留前通道、贯通通道与列中心的对应关系。
         const mapPoint=p=>({x:-4.2+(p.x+3.4375)*4.8/5.75,
           y:p.y<=-1.75?(p.y+3.5)/1.75:p.y<.575?1+(p.y+1.75)*1.5/2.325:2+p.y/1.15});
