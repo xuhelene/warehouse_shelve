@@ -28,8 +28,15 @@ try {
     & $Docker exec -e PYTHONPATH=/app $Name python /tmp/smoke.py --solvers
     if ($LASTEXITCODE -ne 0) { throw "Container smoke test failed" }
 } finally {
-    & $Docker logs $Name 2>&1 | Out-File "$Delivery/container-test.log" -Encoding utf8
-    & $Docker rm -f $Name
+    # Windows PowerShell 5 treats native stderr (including normal server logs) as errors.
+    $LogErrorPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $Docker logs $Name 2>&1 | Out-File "$Delivery/container-test.log" -Encoding utf8
+    } finally {
+        $ErrorActionPreference = $LogErrorPreference
+        & $Docker rm -f $Name
+    }
 }
 $PersistenceCheck = @'
 import json

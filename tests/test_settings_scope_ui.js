@@ -33,10 +33,12 @@ async function selectors(offline = false) {
   await window.settingsContext.ready;
   const context = window.settingsContext;
   assert.equal(context.scope.project_code, 'P1');
+  assert.equal(context.projectName, 'P1');
   assert.equal(get('warehouse-config-status').textContent.startsWith('离线：'), offline);
   assert(context.query().includes('warehouse_code=WH01'));
   get('erp').value = 'P2'; get('erp').listeners.change(); await settle();
   assert.equal(context.scope.project_code, 'P2');
+  assert.equal(context.projectName, 'P2');
   assert.equal(events[0].type, 'settings-scope-changed');
   context.guards.push(() => false);
   get('warehouse').value = 'WH02'; get('warehouse').listeners.change(); await settle();

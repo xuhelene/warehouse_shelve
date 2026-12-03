@@ -5,6 +5,7 @@
   const context = window.settingsContext = {
     ready: new Promise(resolve => { resolveReady = resolve; }),
     guards,
+    get projectName() { return selection?.erpName; },
     get scope() { return selection && {org_code: String(selection.orgCode), warehouse_code: String(selection.warehouseCode), project_code: String(selection.erpId)}; },
     query(scope = context.scope) { return '?' + new URLSearchParams(scope); },
     lock(value) { locks += value ? 1 : -1; busy = locks > 0; for (const id of ['org', 'warehouse', 'erp']) get(id).disabled = busy; }

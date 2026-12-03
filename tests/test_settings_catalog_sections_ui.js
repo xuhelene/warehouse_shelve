@@ -17,6 +17,8 @@ assert(html.includes('id="locations-rows"'));
 assert(html.includes('id="owners-rows"'));
 assert(html.includes('data-prefix="locations-"'));
 assert(html.includes('data-prefix="owners-"'));
+assert(!html.includes('id="locations-project"'));
+assert(!html.includes('id="owners-project"'));
 assert.equal((html.match(/<nav>/g)||[]).length,1);
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
 assert.equal(ids.length,new Set(ids).size);
