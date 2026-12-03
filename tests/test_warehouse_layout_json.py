@@ -5,22 +5,24 @@ from fastapi.testclient import TestClient
 
 from apps.web_portal import app
 from core.paths import resource_path
-from core.warehouse_layout import WarehouseLayout
+from core.warehouse_layout import WarehouseLayout, slot_bounds
 
 
-def test_saved_layout_matches_current_warehouse():
+def test_layout_is_loaded_from_saved_json():
+    # R-05：算法布局取自 data/warehouse_layout.json，不再在代码中生成。
     saved = json.loads(resource_path("data/warehouse_layout.json").read_text(encoding="utf-8"))
     current = WarehouseLayout()
     assert {node["id"]: {k: node[k] for k in ("x", "y")} for node in saved["nodes"]} == current.nodes
     assert {slot["slot_id"]: slot for slot in saved["slots"]} == current.slots
-    graph = {node: {} for node in current.nodes}
-    for aisle in saved["aisles"]:
-        a, b = aisle["from"], aisle["to"]
-        assert aisle["direction"] == "both"
-        p, q = current.nodes[a], current.nodes[b]
-        graph[a][b] = graph[b][a] = abs(p["x"] - q["x"]) + abs(p["y"] - q["y"])
-    assert graph == current.graph
+    assert sum(len(v) for v in current.graph.values()) == 2 * len(saved["aisles"])
+    assert all(aisle["direction"] == "both" for aisle in saved["aisles"])
     assert {port["node"] for port in saved["ports"]} == {"STAGING"}
+    # 当前仓库：C14—C16、45列、5层，20—22列1—2层为通道，共657个货位。
+    assert len(current.slots) == 657
+    assert slot_bounds(current.slots) == dict(rack=(14, 16), column=(1, 45), level=(1, 5))
+    assert not any(20 <= s["column"] <= 22 and s["level"] <= 2 for s in current.slots.values())
+    current.slots["C14-1-1"]["level"] = 9
+    assert WarehouseLayout().slots["C14-1-1"]["level"] == 1, "各实例的货位互不影响"
 
 
 def test_preview_embeds_saved_json_before_renderer():

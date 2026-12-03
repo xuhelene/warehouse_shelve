@@ -159,3 +159,85 @@ def test_http_lifecycle_and_saved_results(engine, monkeypatch, tmp_path):
     finally:
         runtime.shutdown_runtime()
         runtime.start_runtime()
+
+
+def test_outbound_shares_queue_with_inbound(monkeypatch):
+    # 出库COPT与入库共用同一队列：入库占用线程时，出库排队也计入8个上限。
+    entered, release = Event(), Event()
+    monkeypatch.setattr(runtime.backend, "create_env", lambda cp: SimpleNamespace(close=lambda: None))
+    def solve(*args, session, distance_cache):
+        entered.set()
+        assert release.wait(10)
+        return {}
+    monkeypatch.setattr(runtime.backend, "solve", solve)
+    monkeypatch.setattr(runtime.outbound_backend, "solve", lambda *args, session: dict(thread=get_ident()))
+    worker = runtime.InboundCoptRuntime()
+    try:
+        first = worker.submit(None, None, None, None, None, {})
+        assert entered.wait(10)
+        queued = [worker.submit_outbound(None, None, None, None, 0, {}) for _ in range(8)]
+        with pytest.raises(RuntimeError, match="8个请求"):
+            worker.submit_outbound(None, None, None, None, 0, {})
+        release.set()
+        first.result(timeout=10)
+        results = [future.result(timeout=10) for future in queued]
+        assert {r["thread"] for r in results} == {worker.thread.ident}
+        assert all(r["copt_runtime"]["profile"] == "outbound" for r in results)
+    finally:
+        release.set()
+        worker.close()
+
+
+def test_outbound_real_model_reuses_inbound_environment_and_releases_models(engine, monkeypatch):
+    from decimal import Decimal
+    from ortools.linear_solver import pywraplp
+    from apps.warehouse_data import prepare
+    from core.warehouse_layout import WarehouseLayout
+    from tools.generate_inbound_test_data import scenarios, row
+    from tests.test_inbound_copt import Model
+    models, events = [], []
+
+    class RoutingModel(Model):
+        def addVar(self, vtype=None, lb=0, ub=1, name=""):
+            return self.solver.BoolVar("") if vtype == "B" else self.solver.NumVar(lb, ub, "")
+
+        def clear(self):
+            events.append("model_release")
+            super().clear()
+
+    def create(cp):
+        events.append("create_environment")
+        def model(name):
+            models.append(RoutingModel())
+            return models[-1]
+        return SimpleNamespace(createModel=model, close=lambda: events.append("environment_close"))
+
+    monkeypatch.setattr(runtime.backend, "create_env", create)
+    constants = SimpleNamespace(BINARY="B", MINIMIZE=-1, OPTIMAL=0, TIMEOUT=8,
+                                Param=SimpleNamespace(Threads="threads", RelGap="gap", TimeLimit="time"))
+    monkeypatch.setattr(runtime.outbound_backend, "load_copt", lambda: (SimpleNamespace(quicksum=sum), constants))
+    positions = dict(STAGING=0, A=10, B=-10, C=11, D=-11)
+    outbound_layout = SimpleNamespace(slots={slot: {"level": 1} for slot in "ABCD"},
+        leg=lambda start, end: dict(start=start, end=end, distance=abs(positions[start] - positions[end])))
+    stock = [dict(slot_id=slot, sku_id=slot, owner_code="O", base_unit="箱", timestamp=0, base_quantity=Decimal(5),
+                  available_base=Decimal(5), conversion_ratio=Decimal(1)) for slot in "ABCD"]
+    orders = [{**r, "order_no": "SO"} for r in stock]
+    capacities = {("O", slot): Decimal(10) for slot in "ABCD"}
+    worker = runtime.InboundCoptRuntime()
+    try:
+        case = scenarios()[0]
+        layout = WarehouseLayout()
+        inbound_stock, inbound_orders, inbound_caps = prepare([], [row(qty=40)], case["specs"], layout, "slotting")
+        layout.slots = {s: layout.slots[s] for s in ("C15-1-2", "C15-2-2")}
+        inbound = worker.submit(inbound_stock, inbound_orders, inbound_caps, layout, {},
+                                dict(time_limit_s=10, threads=1, mip_gap=0)).result(timeout=20)
+        outbound = [worker.submit_outbound(stock, orders, capacities, outbound_layout, 0,
+                                           dict(time_limit_s=10, threads=1)).result(timeout=20) for _ in range(2)]
+    finally:
+        worker.close()
+    assert inbound["assignments"]
+    assert [r["total_distance"] for r in outbound] == [44, 44]
+    assert [r["copt_runtime"]["environment_created"] for r in outbound] == [1, 1]
+    assert outbound[-1]["copt_runtime"]["environment_reused_calls"] == 2
+    assert events.count("create_environment") == 1 and events.count("environment_close") == 1
+    assert len(models) == 3 and all(m.solver.NumVariables() == 0 for m in models)

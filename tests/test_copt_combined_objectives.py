@@ -23,10 +23,12 @@ def test_combined_matches_three_business_objectives(engine, case):
         [s["objective"] for s in before["solver_stages"]], abs=1e-7)
     if after["model_stats"]["assignment_variables"]:
         strategy = after["objective_strategy"]
-        assert strategy["actual"] == "combined" and strategy["solve_calls"] == 2
-        assert after["solution_read"]["variable_read_calls"] == 2
+        # 含不足一箱尾板时 subbox 阶段单独求解（5.4），排在合并目标之前。
+        fixed = 1 + any(s["name"] == "subbox" for s in after["solver_stages"])
+        assert strategy["actual"] == "combined" and strategy["solve_calls"] == fixed + 1
+        assert after["solution_read"]["variable_read_calls"] == fixed + 1
         assert strategy["combined_stage"]["proven_optimal"]
-        assert all(s["derived_from"] == "combined" for s in after["solver_stages"][1:])
+        assert all(s["derived_from"] == "combined" for s in after["solver_stages"][fixed:])
 
 
 @pytest.mark.parametrize("weight", [0, 0.01, 0.5, 3])

@@ -35,7 +35,9 @@ def run(case, solver, aggregate, read_mode="scalar", objectives="sequential", di
 @pytest.mark.parametrize("case", scenarios(), ids=lambda c: c["id"])
 def test_all_business_cases_equivalent(engine, solver, case):
     before, after = run(case, solver, False), run(case, solver, True)
-    assert [s["name"] for s in after["solver_stages"]] == ["quantity", "preference", "distance"]
+    # 含不足一箱尾板时增加 subbox 阶段（5.4）。
+    assert [s["name"] for s in after["solver_stages"]] in (["quantity", "preference", "distance"],
+                                                          ["quantity", "subbox", "preference", "distance"])
     assert [s["objective"] for s in after["solver_stages"]] == pytest.approx(
         [s["objective"] for s in before["solver_stages"]], abs=1e-7)
 

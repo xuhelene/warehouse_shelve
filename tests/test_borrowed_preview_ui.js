@@ -2,7 +2,7 @@ const assert = require('assert'), fs = require('fs'), vm = require('vm');
 const source = fs.readFileSync('apps/static/slotting.js', 'utf8');
 const start = source.indexOf('  function visibleLocations('), end = source.indexOf('\n  fetch(', start);
 const old = '老窖城配项目', other = '泸州荆楚项目';
-const window = {warehouseConfigScope: {warehouse_code: 'WH01', project_code: '12'}};
+const window = {warehouseConfigScope: {warehouse_code: 'WH01', project_code: '12', project_codes: {[old]: '12', [other]: other}}};
 const locationRows = [
   {slot_id: 'C15-1-1', project_name: old, warehouse_code: 'WH01'},
   {slot_id: 'C16-1-1', project_name: other, warehouse_code: 'WH01'},

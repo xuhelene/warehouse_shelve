@@ -5,11 +5,13 @@
   const fullCode=id=>{const m=/^C(\d+)-(\d+)-(\d+)$/.exec(id);return m?'01406-03-C-'+m[1].padStart(2,'0')+'-'+m[3].padStart(2,'0')+'-'+m[2].padStart(3,'0'):id;};
   function visibleLocations(){
     const selection=window.warehouseConfigScope;
-    const sameProject=row=>!selection||selection.project_code==='ALL'||(row.project_name==='老窖城配项目'?'12':row.project_name)===selection.project_code;
+    const sameProject=row=>!selection||selection.project_code==='ALL'||projectCode(selection,row.project_name)===selection.project_code;
     const borrowed=new Set([...(state.inventory?.rows||[]).filter(row=>sameProject(row)&&Number(row.base_quantity)>0),
       ...(state.result?.assignments||state.result?.picks||[])].map(row=>row.slot_id));
     return locationRows.filter(row=>(!selection||row.warehouse_code===selection.warehouse_code)&&(sameProject(row)||borrowed.has(row.slot_id)));
   }
+  // 项目编码以仓库配置下拉框为准（后端 project_scope），这里不再单独维护映射。
+  function projectCode(scope,name){return scope?.project_codes?.[name]??name;}
   fetch('/whshelve/api/warehouse/locations').then(r=>{if(!r.ok)throw Error('货位主数据加载失败');return r.json();}).then(data=>{locationRows=data.rows;syncLayout();}).catch(e=>{$('layout-status').textContent=e.message;});
   function ready(){ $('plan').disabled=busy||!state.inventory||!state.orders||!selectedScope(); }
   function invalidate(){state.result=null;const tools=document.querySelector('.route-tools');if(tools)tools.hidden=true;$('result').disabled=true;ready();}
@@ -32,7 +34,7 @@
     (state.inventory?.rows || []).filter(row => (row.slot_id||row.location_code==='E001') && row.location_code!=='WH0302djhw' && row.slot_id!=='WH0302djhw' && Number(row.base_quantity)>0).forEach(row=>{
       const slot=row.location_code==='E001'?'E001':row.slot_id;
       const scope=selectedScope();
-      if(slot==='E001'&&scope&&scope.project_code!=='ALL'&&(row.project_name==='老窖城配项目'?'12':row.project_name)!==scope.project_code)return;
+      if(slot==='E001'&&scope&&scope.project_code!=='ALL'&&projectCode(scope,row.project_name)!==scope.project_code)return;
       if(!groups.has(slot))groups.set(slot,[]);
       groups.get(slot).push(row);
     });
@@ -80,13 +82,15 @@
   }
   function planningOrders(){
     const scope=selectedScope(),rows=state.orders?.rows||[];
-    return !scope||scope.project_code==='ALL'?rows:rows.filter(r=>(r.project_name==='老窖城配项目'?'12':r.project_name)===scope.project_code);
+    return !scope||scope.project_code==='ALL'?rows:rows.filter(r=>projectCode(scope,r.project_name)===scope.project_code);
   }
   function planningScope(){
     const scope=selectedScope();
-    if(!scope||scope.project_code!=='ALL')return scope;
+    if(!scope)return scope;
+    const {project_codes,...base}=scope;  // 只向后端提交三项配置范围
+    if(base.project_code!=='ALL')return base;
     const projects=[...new Set(planningOrders().map(r=>r.project_name))];
-    return projects.length===1?{...scope,project_code:projects[0]==='老窖城配项目'?'12':projects[0]}:null;
+    return projects.length===1?{...base,project_code:projectCode(scope,projects[0])}:null;
   }
   if(typeof window!=='undefined')window.addEventListener('warehouse-config-loading',invalidate);
   if(typeof window!=='undefined')window.addEventListener('warehouse-config-saved',()=>{showAlgorithm();invalidate();syncLayout();});

@@ -2,7 +2,7 @@
 from time import monotonic, perf_counter
 
 from modules.slotting.inbound_model import (
-    build_assignment_model, build_result, preferred_levels, prepare_groups,
+    build_assignment_model, build_result, is_subbox, preferred_levels, prepare_groups,
     aggregate_groups, expand_selection, model_statistics,
 )
 from solvers.warehouse_inbound_matching import match
@@ -51,11 +51,15 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
     if getattr(layout, "borrowed_slots", set()):
         borrowed = model.Sum(v for (i, s), v in x.items() if s in layout.borrowed_slots)
         objectives.insert(1, ("project", borrowed))
+    if any(is_subbox(g) for g in groups):
+        # 5.4严格优先：先让尽可能多的不足一箱尾板进第1层，再看其他层位偏好。
+        on_floor = model.Sum(v for (i, s), v in x.items() if is_subbox(groups[i]) and layout.slots[s]["level"] == 1)
+        objectives.insert(len(objectives) - 2, ("subbox", on_floor))
     for name, objective in objectives:
         if not x:
             stages.append(dict(name=name, status=model.OPTIMAL, objective=0, best_bound=0, mip_gap=0, trivial=True, proven_optimal=True, solve_time_s=0))
             continue
-        if name == "quantity":
+        if name in {"quantity", "subbox"}:
             model.Maximize(objective)
         else:
             model.Minimize(objective)
@@ -103,7 +107,9 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
             warnings.append(f"{name}阶段未证明最优，返回当前可行方案")
             break
         if name != "distance":
-            model.Add(objective == value)
+            # 箱数为小数时浮点等式可能因容差不可行；按方向留极小余量固定前一阶段目标。
+            tolerance = 1e-6 * max(1, abs(value))
+            model.Add(objective >= value - tolerance if name in {"quantity", "subbox"} else objective <= value + tolerance)
     if not stages:
         raise TimeoutError("入库建模达到时间上限，未生成可行方案")
     result = build_result(inventory, layout, original_groups, occupied, allow_mix,

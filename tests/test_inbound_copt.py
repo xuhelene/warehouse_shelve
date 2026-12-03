@@ -72,7 +72,9 @@ def execute(case):
 @pytest.mark.parametrize("case", scenarios(), ids=lambda case: case["id"])
 def test_all_requirement_invariants(engine, case):
     result = execute(case)
-    assert len(result["solver_stages"]) == 3
+    # 含不足一箱尾板时增加 subbox 阶段（5.4）。
+    assert [s["name"] for s in result["solver_stages"]] in (["quantity", "preference", "distance"],
+                                                           ["quantity", "subbox", "preference", "distance"])
     assert result["optimality"] == "optimal"
 
 

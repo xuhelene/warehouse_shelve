@@ -1,33 +1,14 @@
 """业务配置与离线基础资料接口。"""
-import pandas as pd
 from fastapi import APIRouter, HTTPException, Depends
 
 from apps.warehouse_data import load_specs
 from core.business_settings import BusinessSettings, read_settings, save_settings
-from core.paths import default_input_path
 from core.warehouse_layout import WarehouseLayout
 from apps.settings_scope import get_scope
 from core.owner_catalog import read_catalog as read_owners
 from core.settings_scope import use_scope
 
 router = APIRouter(prefix="/api/business-settings", tags=["settings"])
-
-
-def owners_from_orders(path=None):
-    path = path or default_input_path("data/slotting/orders.csv")
-    for encoding in ("utf-8-sig", "gb18030"):
-        try:
-            frame = pd.read_csv(path, dtype=str, encoding=encoding).fillna("")
-            break
-        except UnicodeDecodeError:
-            continue
-    frame.columns = frame.columns.str.strip()
-    records = {}
-    for row in frame.to_dict("records"):
-        warehouse, code = str(row.get("仓库编码", "")).strip(), str(row.get("货主编码", "")).strip()
-        if warehouse and code:
-            records[warehouse, code] = dict(warehouse_code=warehouse, code=code, name=str(row.get("货主名称", "")).strip())
-    return sorted(records.values(), key=lambda r: (r["warehouse_code"], r["code"]))
 
 
 @router.get("")

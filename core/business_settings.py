@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.paths import runtime_path
 from core.settings_scope import scoped_path
+from core.warehouse_layout import slot_bounds
 
 
 class ShelfRule(BaseModel):
@@ -14,18 +15,21 @@ class ShelfRule(BaseModel):
     warehouse_code: str = Field(min_length=1)
     kind: str = Field(pattern="^(sku|owner)$")
     code: str = Field(min_length=1)
-    rack_start: int = Field(ge=14, le=16, strict=True)
-    rack_end: int = Field(ge=14, le=16, strict=True)
-    column_start: int = Field(ge=1, le=45, strict=True)
-    column_end: int = Field(ge=1, le=45, strict=True)
-    level_start: int = Field(ge=1, le=5, strict=True)
-    level_end: int = Field(ge=1, le=5, strict=True)
+    rack_start: int = Field(strict=True)
+    rack_end: int = Field(strict=True)
+    column_start: int = Field(strict=True)
+    column_end: int = Field(strict=True)
+    level_start: int = Field(strict=True)
+    level_end: int = Field(strict=True)
 
     @model_validator(mode="after")
     def check_ranges(self):
         for field in ("rack", "column", "level"):
             if getattr(self, field + "_start") > getattr(self, field + "_end"):
                 raise ValueError("范围起点不能大于终点")
+        for field, (low, high) in slot_bounds(_slots()).items():  # 上下限取自布局
+            if not low <= getattr(self, field + "_start") <= getattr(self, field + "_end") <= high:
+                raise ValueError(f"{dict(rack='排号', column='列', level='层')[field]}须在{low}—{high}之间")
         if not any(self.contains(info) for info in _slots().values()):
             raise ValueError("范围内没有可用货位（通道不属于货位）")
         return self
@@ -91,7 +95,7 @@ def apply_rules(layout, orders, settings):
 
 
 def slot_allowed(layout, row, slot):
-    if slot in {"E001", "WH0302djhw"}:
+    if slot not in layout.slots or layout.slots[slot].get("location_type", "normal") != "normal":  # 临时、封锁货位不可入库
         return False
     if hasattr(layout, "inbound_allowed") and slot not in layout.inbound_allowed:
         return False

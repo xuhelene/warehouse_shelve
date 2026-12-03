@@ -89,3 +89,9 @@ def test_per_order_trips_follow_first_appearance_in_upload():
     summary = summarize_picks(result["picks"], within_trip=True)
     assert [(r["order_no"], r["trip"]) for r in summary] == [
         ("SO10", "1"), ("SO10", "2"), ("SO2", "3")]
+
+
+def test_summary_quantity_matches_boxes():
+    row = dict(sku_id="A", slot_id="S", trip=1, base_quantity="96", boxes="12", quantity="12")
+    result = summarize_picks([row, dict(row, base_quantity="24", boxes="3", quantity="3")], within_trip=False)
+    assert (result[0]["base_quantity"], result[0]["boxes"], result[0]["quantity"]) == ("120", "15", "15")

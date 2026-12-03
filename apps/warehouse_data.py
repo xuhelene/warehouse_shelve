@@ -8,7 +8,9 @@ from zipfile import BadZipFile
 from xml.etree.ElementTree import ParseError
 import re
 import pandas as pd
+from core.location_catalog import location_code, special_locations
 from core.paths import default_input_path
+from core.warehouse_layout import WarehouseLayout
 from core.owner_catalog import find_owner, normalized_name
 
 SAMPLE_PATHS = {"inventory": "data/slotting/existing_inventory.csv", "orders": "data/slotting/orders.csv"}
@@ -69,6 +71,9 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
         raise ValueError("缺少字段：" + "、".join(sorted(missing)))
     if frame.empty:
         raise ValueError("文件中没有数据")
+    if kind == "inventory":
+        layout_codes = {location_code(slot): slot for slot in WarehouseLayout().slots}
+        specials = special_locations()
     if kind == "orders":
         dates = pd.to_datetime(frame["操作时间"].str.strip(), errors="coerce")
         selected = frame["操作类型"].str.strip().eq(operation)
@@ -125,23 +130,19 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
             item["available_quantity"] = str(row.get("可用量(订单单位)", "")).strip()
         if kind == "inventory":
             location = str(row["货位编码"]).strip()
-            match = re.fullmatch(r"01406-03-C-(14|15|16)-(\d{2})-(\d{3})", location)
-            slot_id = None
-            if match:
-                rack, level, column = map(int, match.groups())
-            else:
-                # 现有离线样例和历史快照仍使用旧编号。
-                match = re.fullmatch(r"054-03-C-(14|15|16)-(\d{1,2})-(\d{1,2})-丙", location)
-                if match:
-                    rack, column, level = map(int, match.groups())
-            if match:
-                if 1 <= column <= 45 and 1 <= level <= 5 and not (20 <= column <= 22 and level <= 2):
-                    slot_id = f"C{rack}-{column}-{level}"
-            if location == "WH0302djhw":
+            slot_id = layout_codes.get(location)
+            # 现有离线样例和历史快照仍使用旧编号。
+            match = re.fullmatch(r"054-03-C-(\d+)-(\d{1,2})-(\d{1,2})-丙", location)
+            if slot_id is None and match:
+                rack, column, level = map(int, match.groups())
+                slot_id = layout_codes.get(location_code(f"C{rack}-{column}-{level}"))
+            special = specials.get((item["warehouse_code"], location))
+            if special and special["location_type"] == "blocked":
                 slot_id = location
-            if location not in {"E001", "WH0302djhw"} and slot_id is None:
+            if not special and slot_id is None:
                 warnings.append(f"第 {index + 2} 行：货位 {location} 无法映射到当前布局")
-            item.update(location_code=location, slot_id=slot_id, staging=location == "E001")
+            item.update(location_code=location, slot_id=slot_id,
+                        staging=bool(special) and special["location_type"] == "temporary")
         else:
             item["operation"] = row["操作类型"]
         rows.append(item)
@@ -182,6 +183,10 @@ def _owner_name(value):
     return "".join(str(value).split()).replace("（", "(").replace("）", ")")
 
 
+class MissingSpecError(ValueError):
+    """规格中完全没有该SKU（与换算关系不唯一等错误区分，见7.4）。"""
+
+
 def matching_specs(row, specs):
     matches = [s for s in specs if str(s.get("编码", "")).strip() == row["sku_id"]]
     if row.get("project_name") and any(s.get("所属项目") for s in matches):
@@ -214,8 +219,8 @@ def normalize_order(row, specs):
     order_unit = str(row.get("unit") or "").strip()
     if not order_unit:
         raise ValueError(label + "单位不能为空，请确认订单单位")
-    conversions = set()
-    for spec in matching_specs(row, specs):
+    conversions, matches = set(), matching_specs(row, specs)
+    for spec in matches:
         base = str(spec.get("主单位", "")).strip()
         units = {base: Decimal(1)} if base else {}
         for before, ratio, after in (("转换前单位1", "转换比", "转换后单位1"),
@@ -232,7 +237,8 @@ def normalize_order(row, specs):
         if base and box is not None and factor is not None:
             conversions.add((base, box, factor))
     if len(conversions) != 1:
-        raise ValueError(f"{row['sku_id']}订单单位{row.get('unit', '')}缺少唯一有效的SKU箱装换算关系")
+        error = MissingSpecError if row.get("sku_id") and not matches else ValueError
+        raise error(f"{row['sku_id']}订单单位{row.get('unit', '')}缺少唯一有效的SKU箱装换算关系")
     base, box, factor = conversions.pop()
     if str(row.get("base_unit") or "").strip() not in {"", base}:
         raise ValueError(label + "主单位与SKU规格不一致")
@@ -264,23 +270,26 @@ def prepare(inventory, orders, specs, layout, operation, *, warnings=None):
     for row in orders:
         try:
             normalize_order(row, specs)
-        except ValueError as error:
+        except MissingSpecError:
             # 7.4：数量、单位等订单格式错误照常提示；规格中完全没有该SKU时改为主数据维护提示。
-            if not (row.get("sku_id") and not matching_specs(row, specs) and str(error).endswith("缺少唯一有效的SKU箱装换算关系")):
-                raise
             absent[row["owner_code"], row["sku_id"]] = [row["sku_id"], row.get("name", "")]
     if absent:
         raise ValueError(prefix + json.dumps(list(absent.values()), ensure_ascii=False))
+    specials = special_locations()
     for row in inventory:
         code = row.get("location_code") or row.get("slot_id")
-        if code in {"E001", "WH0302djhw"}:
-            row.update(location_type="temporary" if code == "E001" else "blocked",
-                       staging=code == "E001", blocked=code == "WH0302djhw")
-            if operation == "picking_path" and code == "E001":
-                row["slot_id"] = "E001"
+        special = specials.get((row.get("warehouse_code"), code))
+        if special:
+            kind = special["location_type"]
+            row.update(location_type=kind, staging=kind == "temporary", blocked=kind == "blocked")
+            if operation == "picking_path" and kind == "temporary":
+                row["slot_id"] = code
     if operation == "picking_path":
-        layout.slots["E001"] = dict(slot_id="E001", location_code="E001", location_type="temporary",
-                                    rack="E001", column=0, level=1, node="STAGING")
+        # 临时货位位于备货区，出库时作为可拣货位（第8章）。
+        for (warehouse, code), special in specials.items():
+            if special["location_type"] == "temporary":
+                layout.slots[code] = dict(slot_id=code, location_code=code, location_type="temporary",
+                                          rack=code, column=0, level=1, node="STAGING")
     missing, capacities = {}, {}
     for row in inventory + orders:
         for key, title in (("warehouse_code", "仓库编码"), ("owner_code", "货主编码"),
@@ -339,8 +348,9 @@ def prepare(inventory, orders, specs, layout, operation, *, warnings=None):
         if str(available).strip():
             row["available_base"] = number(available, "可用数量")
         elif str(row.get("available_quantity", "")).strip():
-            # 原始箱数可能经舍入；全量可用时保留准确主单位数量。
-            row["available_base"] = (row["base_quantity"] if number(row["available_quantity"], "可用量") == number(row["quantity"], "库存总量")
+            # 以可用量为准；原始箱数可能经舍入，提供库存总量且全量可用时保留准确主单位数量。
+            total = str(row.get("quantity", "")).strip()
+            row["available_base"] = (row["base_quantity"] if total and number(row["available_quantity"], "可用量") == number(total, "库存总量")
                                      else number(row["available_quantity"], "可用量") * row["conversion_ratio"])
         elif operation == "picking_path":
             raise ValueError(f"{row['sku_id']} 缺少可用库存数量")

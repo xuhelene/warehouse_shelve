@@ -102,9 +102,6 @@ def test_api_and_owner_catalog(tmp_path, monkeypatch):
     assert client.get('/api/business-settings').json()["rules"] == [rule()]
     assert client.put('/api/business-settings', json={"rules": [rule() | {"level_end": 0}]}).status_code == 422
     assert client.get('/api/business-settings').json()["rules"] == [rule()]
-    csv = tmp_path / "orders.csv"
-    csv.write_text('仓库编码,货主编码,货主名称\nWH,O,货主O\nWH,O,货主O\nOTHER,O,货主O\n', encoding='utf-8-sig')
-    assert len(api.owners_from_orders(csv)) == 2
     catalog = client.get('/api/business-settings/catalog')
     assert catalog.status_code == 200
     assert catalog.json()["skus"] and catalog.json()["owners"]

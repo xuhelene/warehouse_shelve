@@ -32,7 +32,7 @@ def save_settings(values):
     return values
 
 
-def calculate(content: bytes, filename: str, end_date: date | None, *, allow_empty=False) -> dict:
+def calculate(content: bytes, filename: str, end_date: date | None, *, allow_empty=False, specs=None) -> dict:
     from apps.warehouse_data import _read_csv, _read_excel
     if not content:
         raise ValueError("上传文件为空，请选择包含数据的 CSV 或 XLSX 文件")
@@ -65,7 +65,9 @@ def calculate(content: bytes, filename: str, end_date: date | None, *, allow_emp
     if selected.empty and not allow_empty:
         raise ValueError("所选30天窗口没有入库或出库记录，未更新结果")
     from apps.warehouse_data import load_specs, normalize_order
-    specs = load_specs()["rows"] if not selected.empty else []
+    # 规划时传入本次规格，使周转箱数与规划的单位换算口径一致；未传入时用默认规格。
+    if specs is None:
+        specs = load_specs()["rows"] if not selected.empty else []
     totals, outbound_totals = {}, {}
     for index, row in selected.iterrows():
         warehouse, owner, sku = row["仓库编码"].strip(), row["货主编码"].strip(), row["货品编码"].strip()
@@ -155,13 +157,13 @@ def read_latest(source=None):
     return result
 
 
-def calculate_selected(settings):
+def calculate_selected(settings, specs=None):
     if settings.source == "recent":
         path = default_input_path("data/slotting/orders.csv")
-        return calculate(path.read_bytes(), path.name, today(), allow_empty=True)
+        return calculate(path.read_bytes(), path.name, today(), allow_empty=True, specs=specs)
     latest = read_latest("history")
     if not latest:
         raise ValueError("请先在周转等级页面上传历史订单并完成计算")
     root = scoped_path("results/sku_turnover", runtime_path("results/sku_turnover"))
     path = root / latest["run_id"] / ("orders.xlsx" if latest["filename"].lower().endswith(".xlsx") else "orders.csv")
-    return calculate(path.read_bytes(), path.name, date.fromisoformat(latest["end_date"]))
+    return calculate(path.read_bytes(), path.name, date.fromisoformat(latest["end_date"]), specs=specs)

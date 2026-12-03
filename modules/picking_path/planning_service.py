@@ -1,7 +1,7 @@
 """立体库出库任务：模式校验及FIFO/容量路径求解调度。"""
 from time import monotonic
 
-from solvers.warehouse_outbound_copt import solve as solve_copt
+from solvers.warehouse_inbound_runtime import solve_outbound as solve_copt  # 与入库共用COPT线程、环境及队列
 from solvers.warehouse_outbound_heuristic import solve
 from solvers.warehouse_outbound_alns import solve as solve_alns
 from solvers.warehouse_outbound_ortools import solve as solve_ortools

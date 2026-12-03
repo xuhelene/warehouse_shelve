@@ -4,7 +4,7 @@ from math import lcm
 from time import monotonic
 
 from modules.picking_path.outbound_model import build_ortools_model
-from solvers.warehouse_outbound_heuristic import _route, solve as solve_outbound
+from solvers.warehouse_outbound_heuristic import _merge_trip_rows, _route, solve as solve_outbound
 
 
 def solve(inventory, orders, capacities, layout, flag, config, *, prune=True, hint=True):
@@ -87,7 +87,7 @@ def solve(inventory, orders, capacities, layout, flag, config, *, prune=True, hi
             while j:
                 rows.append(picks[j - 1])
                 j = successors[j]
-            routes.append(_route(rows, capacities, layout, task, distance, emit=True))
+            routes.append(_route(_merge_trip_rows(rows), capacities, layout, task, distance, emit=True))
         stage.update(objective=solver.objective_value, best_bound=solver.best_objective_bound)
         if sum(route["distance"] for route in routes) > baseline["distance"]:
             return [baseline]

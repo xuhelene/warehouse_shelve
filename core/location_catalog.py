@@ -8,22 +8,21 @@ import threading
 import pandas as pd
 
 from core.paths import default_input_path, runtime_path
+from core.warehouse_layout import WarehouseLayout
 
 _lock = threading.Lock()
 
 
-def special_locations(warehouse="WH01"):
-    return [dict(warehouse_code=warehouse, location_code=code, slot_id=code,
-                 project_name="", project_code="", location_type=kind,
-                 inbound_allowed=False, outbound_allowed=allowed)
-            for code, kind, allowed in (("E001", "temporary", True), ("WH0302djhw", "blocked", False))]
+def special_locations(catalog=None):
+    """货位主数据中的临时货位（货位类型“临时货位”）：{(仓库编码, 货位编号): 行}。"""
+    catalog = read_catalog() if catalog is None else catalog
+    return {(r["warehouse_code"], r["location_code"]): r for r in catalog.get("special_locations", [])}
 
 
-def _with_special_locations(document):
+def _with_defaults(document):
     for row in document["rows"]:
         row.setdefault("location_type", "normal")
-    document["special_locations"] = [r for warehouse in sorted({r["warehouse_code"] for r in document["rows"]})
-                                     for r in special_locations(warehouse)]
+    document.setdefault("special_locations", [])
     return document
 
 
@@ -40,34 +39,41 @@ def parse_catalog(content):
     required = {"仓库编码", "项目名称", "货位编号"}
     if required - set(frame.columns):
         raise ValueError("货位表缺少字段：" + "、".join(sorted(required - set(frame.columns))))
-    rows, seen = [], set()
+    slots = {location_code(slot): slot for slot in WarehouseLayout().slots}
+    rows, specials, seen = [], [], set()
     for index, row in frame.iterrows():
         if not any(str(v).strip() for v in row):
             continue
         warehouse, project, code = (str(row[k]).strip() for k in ("仓库编码", "项目名称", "货位编号"))
-        match = re.fullmatch(r"01406-03-C-(14|15|16)-(0[1-5])-(\d{3})", code)
-        if not warehouse or not project or not match:
-            raise ValueError(f"第{index + 3}行：仓库、项目或货位编号无效")
-        rack, level, column = map(int, match.groups())
-        if not 1 <= column <= 45 or (20 <= column <= 22 and level <= 2):
-            raise ValueError(f"第{index + 3}行：货位属于通道或超出当前布局")
         key = (warehouse, code)
         if key in seen:
             raise ValueError(f"第{index + 3}行：重复货位{code}")
         seen.add(key)
-        rows.append(dict(warehouse_code=warehouse, project_name=project,
-                         project_code=str(row.get("项目编码", "")).strip(),
-                         location_code=code, slot_id=f"C{rack}-{column}-{level}"))
+        record = dict(warehouse_code=warehouse, project_name=project,
+                      project_code=str(row.get("项目编码", "")).strip(), location_code=code)
+        if str(row.get("货位类型", "")).strip() == "临时货位":
+            # 临时货位由客户提供，不属于任何项目，不可入库；封锁的不可出库。
+            if not warehouse or not code:
+                raise ValueError(f"第{index + 3}行：仓库或货位编号无效")
+            blocked = str(row.get("货位状态及（启用/停用/封锁）", "")).strip() == "封锁"
+            specials.append(dict(record, slot_id=code, location_type="blocked" if blocked else "temporary",
+                                 inbound_allowed=False, outbound_allowed=not blocked))
+            continue
+        if not warehouse or not project or not re.fullmatch(r"\d+-\d+-C-\d+-\d+-\d+", code):
+            raise ValueError(f"第{index + 3}行：仓库、项目或货位编号无效")
+        if code not in slots:
+            raise ValueError(f"第{index + 3}行：货位属于通道或超出当前布局")
+        rows.append(dict(record, slot_id=slots[code]))
     if not rows:
         raise ValueError("货位表没有数据")
-    return _with_special_locations(dict(version=1, rows=rows))
+    return _with_defaults(dict(version=1, rows=rows, special_locations=specials))
 
 
 def read_catalog():
     path = default_input_path("config/location_catalog.json")
     if not path.exists():
         return parse_catalog(default_input_path("data/货架.xlsx").read_bytes())
-    return _with_special_locations(json.loads(path.read_text(encoding="utf-8")))
+    return _with_defaults(json.loads(path.read_text(encoding="utf-8")))
 
 
 def save_catalog(content):
@@ -83,11 +89,14 @@ def save_catalog(content):
 
 def project_scope(project):
     # 老项目沿用已有配置目录；新项目暂以名称作本地标识，不冒充平台编码。
+    # 离线版临时映射，前后端唯一来源（前端经仓库配置下拉选项取得）；平台项目编码确定后改由货位主数据“项目编码”列提供，并同步迁移 config/scopes 下已保存的设置。
     return "12" if project == "老窖城配项目" else project
 
 
 def validate_projects(inventory, orders, layout):
-    catalog = {(r["warehouse_code"], r["slot_id"]): r for r in read_catalog()["rows"]}
+    document = read_catalog()
+    catalog = {(r["warehouse_code"], r["slot_id"]): r for r in document["rows"]}
+    specials = {r["location_code"] for r in document.get("special_locations", [])}
     projects = {r["project_name"] for r in catalog.values()}
     for row in inventory + orders:
         if not str(row.get("project_name", "")).strip():
@@ -96,7 +105,7 @@ def validate_projects(inventory, orders, layout):
             raise ValueError(f"未维护项目货位：{row['project_name']}")
     occupied_projects = {}
     for row in inventory:
-        if row.get("location_code") in {"E001", "WH0302djhw"} or row.get("slot_id") in {"E001", "WH0302djhw"}:
+        if row.get("location_code") in specials or row.get("slot_id") in specials:
             continue
         if row.get("staging") or not row.get("slot_id"):
             continue

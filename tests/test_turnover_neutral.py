@@ -58,7 +58,7 @@ def test_disabled_planning_does_not_load_or_calculate_old_grades(monkeypatch):
 @pytest.mark.parametrize("source,grade,expected", [("recent", "高", "C15-1-2"), ("history", "低", "C15-1-5")])
 def test_enabled_planning_passes_source_to_calculation(monkeypatch, source, grade, expected):
     monkeypatch.setattr(sku_turnover, "read_settings", lambda: sku_turnover.TurnoverSettings(enabled=True, source=source))
-    def calculate_selected(settings):
+    def calculate_selected(settings, specs=None):
         assert settings.source == source
         return dict(start_date="2020-01-02", end_date="2020-01-31", sku_count=1,
                     rows=[dict(warehouse_code="WH", owner_code="O", sku_id="A", grade=grade)])

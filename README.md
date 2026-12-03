@@ -68,8 +68,4 @@ python apps/web_portal.py --host 127.0.0.1 --port 8010
 输出 `results/turnover_analysis/analysis.md`、`summary.csv`、`details.csv` 和 `report.json`，比较仅出库与入库+出库箱数、原三等分、条目比例及累计贡献阈值；属于候选分析，不替换正式分类算法。
 
 
-拣货默认订单为 data/picking_path/orders_wave.csv。
-默认库存为 results/slotting_solution.csv；首次使用需上传库存文件，或上传货位推荐生成的结果。
-Web 求解结果保存在 results/web_jobs/<任务编号>/outputs/ 下。
-
-命令行入口：apps/run_slotting.py、apps/run_picking_path.py。
+Web 求解结果保存在 results/warehouse/<任务编号>/ 下（input.json、result.json）。

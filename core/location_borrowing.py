@@ -6,22 +6,25 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.location_catalog import project_scope, read_catalog
 from core.settings_scope import scoped_path
-from core.warehouse_layout import WarehouseLayout
+from core.warehouse_layout import WarehouseLayout, slot_bounds
 
 
 class LocationRange(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    rack_start: int = Field(ge=14, le=16, strict=True)
-    rack_end: int = Field(ge=14, le=16, strict=True)
-    column_start: int = Field(ge=1, le=45, strict=True)
-    column_end: int = Field(ge=1, le=45, strict=True)
-    level_start: int = Field(ge=1, le=5, strict=True)
-    level_end: int = Field(ge=1, le=5, strict=True)
+    rack_start: int = Field(strict=True)
+    rack_end: int = Field(strict=True)
+    column_start: int = Field(strict=True)
+    column_end: int = Field(strict=True)
+    level_start: int = Field(strict=True)
+    level_end: int = Field(strict=True)
 
     @model_validator(mode="after")
     def check_ranges(self):
         if any(getattr(self, k + "_start") > getattr(self, k + "_end") for k in ("rack", "column", "level")):
             raise ValueError("范围起点不能大于终点")
+        for field, (low, high) in slot_bounds(WarehouseLayout().slots).items():  # 上下限取自布局
+            if not low <= getattr(self, field + "_start") <= getattr(self, field + "_end") <= high:
+                raise ValueError(f"{dict(rack='排号', column='列', level='层')[field]}须在{low}—{high}之间")
         if not any(self.contains(info) for info in WarehouseLayout().slots.values()):
             raise ValueError("范围内没有可用货位（通道不属于货位）")
         return self

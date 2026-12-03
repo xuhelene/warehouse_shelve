@@ -37,6 +37,7 @@ async function check(offline = false, missing = false) {
   assert.equal(get('warehouse').value, 'WH01');
   assert.deepEqual(saved[0], rows[1]);
   assert.equal(window.warehouseConfigScope.warehouse_code, 'WH01');
+  assert.deepEqual({...window.warehouseConfigScope.project_codes}, {'12': '12'}, '项目编码映射来自同仓库的下拉选项');
   if (offline) {
     assert(get('warehouse-config-status').textContent.startsWith('离线：'));
     assert(urls[0].endsWith('?offline=true'));

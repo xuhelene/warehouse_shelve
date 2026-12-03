@@ -13,7 +13,7 @@ def plan(inventory, orders, capacities, layout, payload, config):
     grades = []
     calculation = None
     if turnover_settings.enabled:
-        calculation = calculate_selected(turnover_settings)
+        calculation = calculate_selected(turnover_settings, payload.get("specs"))
         grades = calculation["rows"]
     grade_map = ({(r["warehouse_code"], r["owner_code"], r["sku_id"]): r["grade"] for r in grades}
                  if turnover_settings.enabled else

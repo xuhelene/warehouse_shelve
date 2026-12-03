@@ -37,7 +37,9 @@
     status.textContent = offline ? '离线：货位按所选项目显示，规划以订单项目为准。' : '在线：仓库配置已保存';
     if (typeof window !== 'undefined' && window.dispatchEvent) {
       window.warehouseConfigScope = {org_code: String(selection.orgCode),
-        warehouse_code: String(selection.warehouseCode), project_code: String(selection.erpId)};
+        warehouse_code: String(selection.warehouseCode), project_code: String(selection.erpId),
+        project_codes: Object.fromEntries(warehouses.filter(row => row.orgCode === selection.orgCode &&
+          row.warehouseCode === selection.warehouseCode && row.erpId !== 'ALL').map(row => [row.erpName, String(row.erpId)]))};
       window.dispatchEvent(new CustomEvent('warehouse-config-saved', {detail: selection}));
     }
   }

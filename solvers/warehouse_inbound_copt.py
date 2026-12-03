@@ -5,13 +5,13 @@ from math import isfinite
 
 from modules.slotting.inbound_model import (
     aggregate_groups, build_model, build_result, expand_selection, model_statistics,
-    preferred_levels, prepare_groups,
+    is_subbox, preferred_levels, prepare_groups,
 )
 from solvers.copt_runtime import load_copt, create_env
 from modules.slotting.inbound_objectives import integer_distance_costs, PREPROCESS_TIMING_FIELDS
 
 
-TIMING_FIELDS = ("import_s", "environment_s", "modeling_s", "quantity_solve_s", "project_solve_s", "distance_solve_s",
+TIMING_FIELDS = ("import_s", "environment_s", "modeling_s", "quantity_solve_s", "project_solve_s", "subbox_solve_s", "distance_solve_s",
                  "preference_solve_s", "combined_solve_s", "result_read_s", "model_release_s", "environment_close_s")
 # result_read_s 的子项，不参与 total_s 的分项加总。
 READ_TIMING_FIELDS = ("variable_read_s",)
@@ -144,6 +144,10 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
         if getattr(layout, "borrowed_slots", set()):
             borrowed = cp.quicksum(v for (i, s), v in x.items() if s in layout.borrowed_slots)
             objectives.insert(1, ("project", borrowed, COPT.MINIMIZE))
+        if any(is_subbox(g) for g in groups):
+            # 5.4严格优先：先让尽可能多的不足一箱尾板进第1层，再看其他层位偏好。
+            on_floor = cp.quicksum(v for (i, s), v in x.items() if is_subbox(groups[i]) and layout.slots[s]["level"] == 1)
+            objectives.insert(len(objectives) - 2, ("subbox", on_floor, COPT.MAXIMIZE))
         costs = None
         if strategy["requested"] == "combined":
             costs, metadata = integer_distance_costs(layout, slot_usage, len(original_groups), deadline,
@@ -160,7 +164,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                     timings["combined_expression_s"] += expression_seconds
                     strategy["preprocess_timings"]["combined_expression_s"] += expression_seconds
                 strategy["actual"] = "combined"
-                objectives = [o for o in objectives if o[0] in {"quantity", "project"}] + [("combined", combined, COPT.MINIMIZE)]
+                objectives = [o for o in objectives if o[0] in {"quantity", "project", "subbox"}] + [("combined", combined, COPT.MINIMIZE)]
         timings["modeling_s"] += perf_counter() - tick
         selected, stages, warnings = [], [], []
         if strategy.get("fallback_reason") and x:
@@ -232,7 +236,9 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                 break
             if name not in {"distance", "combined"}:
                 tick = perf_counter()
-                model.addConstr(objective == value)
+                # 箱数为小数时浮点等式可能因容差不可行；按方向留极小余量固定前一阶段目标。
+                tolerance = 1e-6 * max(1, abs(value))
+                model.addConstr(objective >= value - tolerance if sense == COPT.MAXIMIZE else objective <= value + tolerance)
                 timings["modeling_s"] += perf_counter() - tick
         if not stages:
             raise TimeoutError("入库建模达到时间上限，未生成可行方案")

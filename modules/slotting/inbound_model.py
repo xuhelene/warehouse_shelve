@@ -147,6 +147,11 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
 
 
 
+def is_subbox(group):
+    """5.4：拆零后不足一箱的尾板，第1层优先给它们。"""
+    return group["tail"] and group["row"]["boxes"] < 1
+
+
 def preferred_levels(group):
     if group["tail"]:
         return {1}
@@ -170,7 +175,8 @@ def build_result(inventory, layout, groups, occupied, allow_mix, selected, stage
     for slot, rows in occupied.items():
         if len({r["sku_id"] for r in rows}) > 1 and layout.slots[slot]["level"] != 1:
             warnings.append(f"现存混托货位{slot}不在第1层，保留占用且不追加货物；需另行移库处理")
-    optimal = len(stages) == 3 + bool(getattr(layout, "borrowed_slots", set())) and all(stage.get("proven_optimal", False) for stage in stages)
+    expected = 3 + bool(getattr(layout, "borrowed_slots", set())) + any(is_subbox(g) for g in groups)
+    optimal = len(stages) == expected and all(stage.get("proven_optimal", False) for stage in stages)
     return dict(status="partial" if unassigned else "feasible",
                 optimality="optimal" if optimal else "not_proven", assignments=assignments,
                 remaining_inventory=deepcopy(inventory) + deepcopy(assignments), unassigned=unassigned,

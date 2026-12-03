@@ -1,44 +1,39 @@
-"""现有 C14—C16 布局的米制双向通道；只在前端及20—22列贯通处横穿。"""
+"""仓库布局：节点坐标、通道及货位取自 data/warehouse_layout.json；货位归属等信息见货位主数据。"""
 import heapq
+import json
 from functools import lru_cache
+from pathlib import Path
+
+from core.paths import default_input_path
+
+
+@lru_cache(maxsize=4)
+def _load(path, mtime):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def read_layout():
+    path = default_input_path("data/warehouse_layout.json")
+    return _load(str(path), path.stat().st_mtime_ns)
+
+
+def slot_bounds(slots):
+    """布局中排号、列、层的取值范围，供设置校验使用。"""
+    values = [(int(info["rack"][1:]), info["column"], info["level"]) for info in slots.values()]
+    return {key: (min(v[i] for v in values), max(v[i] for v in values))
+            for i, key in enumerate(("rack", "column", "level"))}
 
 
 class WarehouseLayout:
     def __init__(self, layer_weight=1.0):
         self.layer_weight = layer_weight
         self.shortest = lru_cache(maxsize=None)(self.shortest)
-        self.slots, self.nodes, self.graph = {}, {}, {}
-        lanes = {"C14": -3.4375, "C15": 2.3125, "C16": 2.3125}
-        ys = sorted({-1.75, 23.575} | {round((c - .5) * 1.15, 6) for c in range(1, 46)})
-        for lane, x in enumerate(sorted(set(lanes.values()))):
-            previous = None
-            for y in ys:
-                node = f"{lane}:{y}"
-                self.nodes[node] = dict(x=x, y=y)
-                self.graph[node] = {}
-                if previous is not None:
-                    self.edge(previous, node)
-                previous = node
-        for y in (-1.75, 23.575):
-            self.edge(f"0:{y}", f"1:{y}")
-        self.nodes["STAGING"] = dict(x=-.5625, y=-3.5)
-        self.nodes["FRONT"] = dict(x=-.5625, y=-1.75)
-        self.graph.update(STAGING={}, FRONT={})
-        # 将前通道拆开，使备货区接入点与两侧通道真实连通。
-        del self.graph["0:-1.75"]["1:-1.75"]
-        del self.graph["1:-1.75"]["0:-1.75"]
-        self.edge("STAGING", "FRONT")
-        self.edge("FRONT", "0:-1.75")
-        self.edge("FRONT", "1:-1.75")
-        for rack, x in lanes.items():
-            for column in range(1, 46):
-                y = round((column - .5) * 1.15, 6)
-                node = f"{0 if x < 0 else 1}:{y}"
-                for level in range(1, 6):
-                    if 20 <= column <= 22 and level <= 2:
-                        continue
-                    slot = f"{rack}-{column}-{level}"
-                    self.slots[slot] = dict(slot_id=slot, rack=rack, column=column, level=level, node=node)
+        data = read_layout()
+        self.nodes = {node["id"]: dict(x=node["x"], y=node["y"]) for node in data["nodes"]}
+        self.graph = {node: {} for node in self.nodes}
+        for aisle in data["aisles"]:
+            self.edge(aisle["from"], aisle["to"])
+        self.slots = {slot["slot_id"]: dict(slot) for slot in data["slots"]}
 
     def edge(self, a, b):
         p, q = self.nodes[a], self.nodes[b]

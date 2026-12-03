@@ -50,20 +50,19 @@ def main():
         print(f"PASS {module}: {result['run_id']}")
     print("PASS pages, static assets, sample data, heuristic planning, saved results")
     if args.solvers:
-        import pandas as pd
-        from solvers.slotting_ortools_backend import solve_with_ortools
-        from solvers.picking_path_ortools_backend import solve_picking_path_with_ortools
-        from modules.picking_path.service import _all_shortest_paths
-        slots = pd.DataFrame([dict(slot_id="S1", pallet_cap=2, slot_cost=1)])
-        items = pd.DataFrame([dict(item_id="A", qty_boxes=10, boxes_per_pallet=10)])
-        candidates = pd.DataFrame([dict(item_id="A", slot_id="S1", pallet_cap=2, cap_boxes=20)])
-        solution, _ = solve_with_ortools(slots, items, candidates, time_limit_s=5, num_search_workers=1)
-        assert solution.qty_boxes_in_slot.sum() == 10
-        tasks = pd.DataFrame([dict(route_id="R", pick_node_id="P")])
-        graph = {"S": {"P": 2}, "P": {"S": 2, "E": 3}, "E": {"P": 3}}
-        sequence, meta = solve_picking_path_with_ortools(tasks, graph, "S", "E", _all_shortest_paths,
-                                                       time_limit_s=5, num_search_workers=1)
-        assert sequence["R"] == ["P"] and meta["objective_value"] == 5
+        from decimal import Decimal as D
+        from core.warehouse_layout import WarehouseLayout
+        from solvers import warehouse_inbound_ortools, warehouse_outbound_ortools
+        item = dict(order_no="SO", warehouse_code="WH01", project_name="P", owner_code="O", sku_id="A",
+                    base_unit="瓶", conversion_ratio=D(1), timestamp="2026-01-01T00:00:00", unit="箱")
+        caps, config = {("O", "A"): D(10)}, dict(time_limit_s=5, threads=1)
+        inbound = warehouse_inbound_ortools.solve([], [dict(item, base_quantity=D(10), boxes=D(10))], caps,
+                                                  WarehouseLayout(), {}, config)
+        assert len(inbound["assignments"]) == 1 and not inbound["unassigned"], inbound
+        stock = [dict(item, slot_id="C15-1-2", base_quantity=D(15), available_base=D(15))]
+        outbound = warehouse_outbound_ortools.solve(stock, [dict(item, base_quantity=D(15))], caps,
+                                                    WarehouseLayout(), 0, config)
+        assert not outbound["shortages"] and len(outbound["trips"]) == 2, outbound
         print("PASS OR-Tools slotting and picking backends")
 
 

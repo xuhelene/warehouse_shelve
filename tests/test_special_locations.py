@@ -127,3 +127,52 @@ def test_special_inventory_does_not_occupy_or_receive_inbound_slots(tmp_path):
     result=plan("slotting",payload,output_root=tmp_path,settings=settings)
     assert result["status"]=="feasible",result.get("message")
     assert all(r["slot_id"] not in {"E001","WH0302djhw"} for r in result["assignments"])
+
+
+def renamed_catalog(tmp_path, monkeypatch, names):
+    """R-05：临时、封锁货位由货位表的“临时货位”行决定，编号可改，不再写死。"""
+    from pathlib import Path
+    import openpyxl
+    from core import location_catalog as catalog
+    workbook = openpyxl.load_workbook("data/货架.xlsx")
+    sheet = workbook.active
+    code_column = [c.value for c in sheet[2]].index("货位编号") + 1
+    for row in range(3, sheet.max_row + 1):
+        value = sheet.cell(row, code_column).value
+        if value in {"E001", "WH0302djhw"}:
+            sheet.cell(row, code_column).value = names.get(value)
+            if names.get(value) is None:
+                for cell in sheet[row]:
+                    cell.value = None
+    buffer = BytesIO()
+    workbook.save(buffer)
+    monkeypatch.setattr(catalog, "runtime_path", lambda _: tmp_path / "catalog.json")
+    monkeypatch.setattr(catalog, "default_input_path", lambda _: tmp_path / "catalog.json")
+    return save_catalog(buffer.getvalue())
+
+
+def test_special_locations_come_from_catalog_rows(tmp_path, monkeypatch):
+    data = renamed_catalog(tmp_path, monkeypatch, {"E001": "TMP01", "WH0302djhw": "LOCK01"})
+    kinds = {r["location_code"]: (r["location_type"], r["outbound_allowed"], r["project_name"]) for r in data["special_locations"]}
+    assert kinds == {"TMP01": ("temporary", True, ""), "LOCK01": ("blocked", False, "")}
+    result = run([special("TMP01", "5"), special("LOCK01", "1000")])
+    assert {r["slot_id"] for r in result["picks"]} == {"TMP01"}
+    assert next(r for r in result["remaining_inventory"] if r["slot_id"] == "LOCK01")["base_quantity"] == 1000
+
+
+def test_catalog_without_special_rows_has_no_special_locations(tmp_path, monkeypatch):
+    data = renamed_catalog(tmp_path, monkeypatch, {})
+    assert data["special_locations"] == []
+    frame = pd.read_csv("data/slotting/existing_inventory.csv", dtype=str).head(1)
+    frame["货位编码"] = ["E001"]
+    assert load_input("inventory", frame.to_csv(index=False).encode(), "inventory.csv")["warnings"]
+
+
+def test_available_quantity_used_without_total_quantity():
+    # R-08：有可用量(订单单位)但无库存总量时按可用量出库，不报KeyError；其余视为冻结。
+    row = item(qty="10")
+    row.pop("quantity"); row.pop("available_base_quantity")
+    row["available_quantity"] = "4"
+    result = run([row], qty="6")
+    assert sum(int(p["base_quantity"]) for p in result["picks"]) == 4
+    assert result["shortages"][0]["shortage_quantity"] == 2

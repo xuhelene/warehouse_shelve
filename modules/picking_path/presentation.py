@@ -12,7 +12,7 @@ def summarize_picks(picks, *, within_trip):
     result = []
     for rows in groups.values():
         summary = dict(rows[0])
-        for field in ("base_quantity", "boxes"):
+        for field in ("base_quantity", "boxes") + (("quantity",) if all("quantity" in row for row in rows) else ()):
             summary[field] = str(sum((Decimal(str(row[field])) for row in rows), Decimal(0)))
         for field in ("order_no", "trip", "timestamp"):
             values = list(dict.fromkeys(str(row[field]) for row in rows if row.get(field) is not None))

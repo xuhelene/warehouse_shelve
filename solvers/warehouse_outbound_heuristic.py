@@ -42,6 +42,27 @@ def _separate_full_pallets(rows, capacities):
     return full, loose
 
 
+def _split_boxes(room, remaining, ratio, order_unit):
+    """因托盘容量拆分取货：主单位不可拆；按件/箱下单时只拆整箱，待拣的零散主单位能装下时一并带走。"""
+    if order_unit in {"件", "箱"}:
+        whole, loose = divmod(remaining, ratio)
+        boxes = min(int(room), whole)
+        return boxes + loose / ratio if loose and boxes + loose / ratio <= room else Fraction(boxes)
+    return Fraction(int(room * ratio)) / ratio
+
+
+def _merge_trip_rows(rows):
+    """重排后同一趟内同订单、同货位、同货品、同批次的分段合并为一次拣货。"""
+    merged = {}
+    for row in rows:
+        key = tuple(row.get(k) for k in ("order_no", "slot_id", "sku_id", "timestamp", "batch_no"))
+        if key in merged:
+            merged[key] = {**merged[key], "base_quantity": merged[key]["base_quantity"] + row["base_quantity"]}
+        else:
+            merged[key] = row
+    return list(merged.values())
+
+
 def _route(rows, capacities, layout, task, distance, deadline=None, emit=False):
     """按任务序列推演取货、分托和卸货；搜索与输出共用同一容量规则。"""
     legs, picks, trips = [], [], []
@@ -72,8 +93,11 @@ def _route(rows, capacities, layout, task, distance, deadline=None, emit=False):
                 raise TimeoutError("出库路径规划达到时间上限，未发布不完整方案")
             new_limit = min(limit, cap) if limit is not None else cap
             take_boxes = min(Fraction(remaining) / ratio, cap)
-            if row["sku_id"] in loaded_skus:
-                take_boxes = min(take_boxes, new_limit - load)
+            if row["sku_id"] in loaded_skus and take_boxes > new_limit - load:
+                take_boxes = _split_boxes(new_limit - load, Fraction(remaining), ratio, row.get("order_unit"))
+                if not take_boxes:
+                    unload()
+                    continue
             if load and load + take_boxes > new_limit:
                 unload()
                 continue
@@ -116,14 +140,16 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
     slots = defaultdict(list)
     for index, row in enumerate(stock):
         row["inventory_index"] = index
-        if (not row.get("staging") or row.get("slot_id") == "E001") and not row.get("blocked") and row.get("slot_id") != "WH0302djhw" and row["base_quantity"] > 0:
+        # 备货区库存仅在其临时货位已加入布局时可拣；封锁货位不可拣。
+        if (not row.get("staging") or row.get("slot_id") in layout.slots) and not row.get("blocked") and row["base_quantity"] > 0:
             slots[row["slot_id"]].append(row)
+    temporary = {slot for slot in slots if layout.slots[slot].get("location_type") == "temporary"}
     warnings = [f"现存混托货位{slot}不在第1层，按现存库存执行拣货；需另行移库处理"
                 for slot, rows in slots.items()
-                if slot != "E001" and len({r["sku_id"] for r in rows}) > 1 and layout.slots[slot]["level"] != 1]
+                if slot not in temporary and len({r["sku_id"] for r in rows}) > 1 and layout.slots[slot]["level"] != 1]
     # 混托不判满；其中各SKU均参与尾板优先选择。
     required_skus = {(r["owner_code"], r["sku_id"]) for r in orders}
-    tail = {slot: slot != "E001" and (len({r["sku_id"] for r in rows}) > 1 or
+    tail = {slot: slot not in temporary and (len({r["sku_id"] for r in rows}) > 1 or
             sum(Fraction(r["base_quantity"]) / Fraction(r["conversion_ratio"]) for r in rows) < capacities[(rows[0]["owner_code"], rows[0]["sku_id"])])
             for slot, rows in slots.items()
             if any((r["owner_code"], r["sku_id"]) in required_skus for r in rows)}
@@ -138,14 +164,14 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
         sources = [r for rows in slots.values() for r in rows if r["owner_code"] == order["owner_code"] and r["sku_id"] == order["sku_id"]]
         if any(r["base_unit"] != order["base_unit"] or r["conversion_ratio"] != order["conversion_ratio"] for r in sources):
             raise ValueError(f"{order['sku_id']}库存与订单的单位换算不一致")
-        sources.sort(key=lambda r: (r["slot_id"] == "E001", not tail[r["slot_id"]], r["timestamp"], layout.leg("STAGING", r["slot_id"])["distance"], r["slot_id"]))
+        sources.sort(key=lambda r: (r["slot_id"] in temporary, not tail[r["slot_id"]], r["timestamp"], layout.leg("STAGING", r["slot_id"])["distance"], r["slot_id"]))
         for row in sources:
             if monotonic() >= deadline:
                 raise TimeoutError("出库库存选择达到时间上限")
             take = min(need, row["available_base"])
             if take <= 0:
                 continue
-            selected.append({**row, "order_no": order["order_no"], "base_quantity": take,
+            selected.append({**row, "order_no": order["order_no"], "order_unit": order.get("unit"), "base_quantity": take,
                              "boxes": take / row["conversion_ratio"], "tail": tail[row["slot_id"]]})
             row["available_base"] -= take
             row["base_quantity"] -= take

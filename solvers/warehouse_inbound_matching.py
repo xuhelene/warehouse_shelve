@@ -6,7 +6,7 @@ from modules.slotting.inbound_objectives import integer_distance_costs
 from core.business_settings import slot_allowed
 from modules.slotting.inbound_distance_cache import ScopedDistanceCaches
 
-from modules.slotting.inbound_model import check_deadline, preferred_levels
+from modules.slotting.inbound_model import check_deadline, is_subbox, preferred_levels
 
 
 _distance_caches = ScopedDistanceCaches()
@@ -31,8 +31,10 @@ def match(groups, empty, layout, deadline):
     quantity_scale = lcm(*(q.denominator for q in quantities))
     count = len(groups)
     preference_weight = metadata["preference_weight"]
-    # 一单位箱数优先于全部层位和距离代价，一次偏好改善优先于全部距离变化。
-    quantity_weight = count * (preference_weight + max(distance_costs.values(), default=0)) + 1
+    maximum = max(distance_costs.values(), default=0)
+    # 一单位箱数 > 一个不足一箱尾板未进第1层 > 一次偏好违背 > 全部距离变化，逐级严格优先。
+    subbox_weight = count * (preference_weight + maximum) + 1
+    quantity_weight = count * (subbox_weight + preference_weight + maximum) + 1
     skipped_costs = [int(q * quantity_scale) * quantity_weight for q in quantities]
     # OR-Tools 的弧费用和总费用使用有符号 64 位整数。
     if sum(skipped_costs) + quantity_weight >= 1 << 60:
@@ -51,7 +53,8 @@ def match(groups, empty, layout, deadline):
                 continue
             level = layout.slots[slot]["level"]
             if group["tail"] or level != 1:
-                cost = (level not in preferred) * preference_weight + distance_costs[slot]
+                cost = ((is_subbox(group) and level != 1) * subbox_weight
+                        + (level not in preferred) * preference_weight + distance_costs[slot])
                 arc = flow.add_arc_with_capacity_and_unit_cost(i, j, 1, cost)
                 assignment_arcs[arc] = (i, slot)
     for j in range(count, sink):
@@ -67,6 +70,10 @@ def match(groups, empty, layout, deadline):
         sum(layout.slots[s]["level"] not in preferred_levels(groups[i]) for i, s in selected),
         float(sum((distance_costs[s] * distance_unit for _, s in selected), Fraction(0))),
     )
+    names = ["quantity", "preference", "distance"]
+    if any(is_subbox(g) for g in groups):
+        names.insert(1, "subbox")
+        values = (values[0], sum(is_subbox(groups[i]) and layout.slots[s]["level"] == 1 for i, s in selected), *values[1:])
     stages = [dict(name=name, status=0, objective=float(value), best_bound=float(value), mip_gap=0, proven_optimal=True)
-              for name, value in zip(("quantity", "preference", "distance"), values)]
+              for name, value in zip(names, values)]
     return selected, stages

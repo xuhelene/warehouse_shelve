@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 from decimal import Decimal
+from fractions import Fraction
 from io import BytesIO
 import json
 import math
@@ -10,6 +11,7 @@ from uuid import uuid4
 from zipfile import BadZipFile
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from apps.uploads import read_upload
 from fastapi.responses import HTMLResponse, Response
 from openpyxl import Workbook
 from openpyxl.styles import Font
@@ -58,7 +60,7 @@ def put_location_borrowing(values: location_borrowing.BorrowingSettings, scope: 
 @router.post("/api/warehouse/locations")
 async def upload_locations(file: UploadFile = File(...)):
     try:
-        return await run_in_threadpool(save_catalog, await file.read())
+        return await run_in_threadpool(save_catalog, await read_upload(file))
     except (ValueError, OSError, BadZipFile) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -90,13 +92,13 @@ async def sample_input(module: str, kind: str):
 
 @router.post("/api/{module}/inputs/{kind}")
 async def upload_input(module: str, kind: str, file: UploadFile = File(...)):
-    return await _load_input(module, kind, await file.read(), file.filename or "")
+    return await _load_input(module, kind, await read_upload(file), file.filename or "")
 
 
 @router.post("/api/warehouse/specs")
 async def upload_specs(file: UploadFile = File(...)):
     try:
-        return await run_in_threadpool(load_specs, await file.read(), file.filename or "")
+        return await run_in_threadpool(load_specs, await read_upload(file), file.filename or "")
     except (ValueError, OSError, BadZipFile) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -206,6 +208,17 @@ def download_result_excel(run_id: str):
     workbook.save(output)
     return Response(output.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="{run_id}.xlsx"'})
+
+
+def _json_value(value):
+    # Decimal保留为十进制字符串，避免把1瓶回写为1.002瓶；Fraction同样写成十进制。
+    if isinstance(value, Fraction):
+        value = Decimal(value.numerator) / Decimal(value.denominator)
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, (set, frozenset)):
+        return sorted(value, key=str)
+    raise TypeError(f"结果序列化失败：{type(value).__name__}")
 
 
 def plan(operation, payload, *, output_root=None, settings=None):
@@ -325,7 +338,14 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
     result["finished_at"] = datetime.now(timezone.utc).isoformat()
     if operation == "picking_path":
         result["pick_summary"] = summarize_picks(result.get("picks", []), within_trip=result.get("storeBatchFlag", 0) == 0)
-    # Decimal保留为十进制字符串，避免把1瓶回写为1.002瓶。
-    text = json.dumps(result, ensure_ascii=False, indent=2, default=lambda x: str(x) if isinstance(x, Decimal) else x)
+    try:
+        text = json.dumps(result, ensure_ascii=False, indent=2, default=_json_value)
+    except TypeError as error:
+        # 结果含未知对象时整次判失败，但仍保存可追溯的失败结果，不返回500。
+        keys = ("run_id", "operation", "backend", "settings_scope", "settings", "source", "started_at",
+                "effective_solver_config", "layer_weight", "finished_at")
+        result = {**{k: result[k] for k in keys if k in result}, "status": "failed", "message": str(error),
+                  "shortages": [], "unassigned": [], "warnings": []}
+        text = json.dumps(result, ensure_ascii=False, indent=2, default=_json_value)
     (folder / "result.json").write_text(text, encoding="utf-8")
     return json.loads(text)

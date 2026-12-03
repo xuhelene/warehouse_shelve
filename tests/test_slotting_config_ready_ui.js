@@ -26,7 +26,7 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
     dispatchEvent(event) { for (const fn of listeners[event.type] || []) fn(event); },
   };
   const selection = {orgCode: '12', orgName: '武汉', warehouseCode: 'WH01',
-    warehouseName: '武汉仓', erpId: selectedProject, erpName: '武汉项目', warehouseId: null};
+    warehouseName: '武汉仓', erpId: selectedProject, erpName: selectedProject === 'ALL' ? '全部' : '老窖城配项目', warehouseId: null};
   let resolveOptions, resolveSave;
   const context = vm.createContext({
     window, URLSearchParams, alert() {},
@@ -56,7 +56,7 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
   vm.runInContext(fs.readFileSync('apps/static/slotting.js', 'utf8'), context);
   for (const sample of samples) await sample.onclick();
   assert.equal(get('plan').disabled, true, '配置仍显示加载中时，即使文件已加载也不能规划');
-  resolveOptions({ok: true, json: async () => ({warehouses: [selection], supportedOrgCodes: ['12'], offline})});
+  resolveOptions({ok: true, json: async () => ({warehouses: [selection, {...selection, erpId: '12', erpName: '老窖城配项目'}], supportedOrgCodes: ['12'], offline})});
   await settle();
   assert.equal(get('warehouse').value, 'WH01');
   assert.equal(get('plan').disabled, true, '候选项已加载但配置尚未保存时不能规划');

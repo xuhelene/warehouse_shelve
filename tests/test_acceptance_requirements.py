@@ -22,6 +22,7 @@ from tests.test_inbound_copt import engine  # noqa: F401
 OLD, NEW = "老窖城配项目", "泸州荆楚项目"
 SCOPE = dict(org_code="12", warehouse_code="WH01", project_code="12")
 FULL_CATALOG = location_catalog.read_catalog()["rows"]
+SPECIAL_LOCATIONS = location_catalog.read_catalog()["special_locations"]  # R-05：E001等取自货位表
 INBOUND_BACKENDS = ["heuristic", "ortools", "copt"]
 OUTBOUND_BACKENDS = [("heuristic", "VNS"), ("heuristic", "ALNS"), ("ortools", "VNS")]
 GAP_APPEND = pytest.mark.xfail(strict=True, reason="需求9.3：已有多SKU混托追加尚未实现")
@@ -39,7 +40,8 @@ def env(tmp_path, monkeypatch, engine):
     monkeypatch.setattr(sku_turnover, "read_settings", lambda: sku_turnover.TurnoverSettings(enabled=False))
 
     def catalog():
-        return dict(rows=[r for r in FULL_CATALOG if state.slots is None or r["slot_id"] in state.slots])
+        return dict(rows=[r for r in FULL_CATALOG if state.slots is None or r["slot_id"] in state.slots],
+                    special_locations=SPECIAL_LOCATIONS)
 
     monkeypatch.setattr(location_catalog, "read_catalog", catalog)
     monkeypatch.setattr(location_borrowing, "read_catalog", catalog)

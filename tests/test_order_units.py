@@ -198,3 +198,18 @@ def test_direct_order_and_inventory_strip_text_without_losing_identity(whitespac
     assert caps["O", "001A 02"] == 28
     normalize_order(order, specs)
     assert order["sku_id"] == "001A 02"
+
+
+def test_missing_spec_is_a_distinct_error_type(monkeypatch):
+    # R-06：主数据提示按异常类型识别，不依赖报错文本。
+    from apps import warehouse_data
+    order = dict(sku_id="A", quantity="1", unit="件", project_name="老窖", owner_code="O", warehouse_code="WH")
+    with pytest.raises(warehouse_data.MissingSpecError):
+        normalize_order(dict(order, sku_id="B"), [spec()])
+    with pytest.raises(ValueError) as error:
+        normalize_order(dict(order, unit="托"), [spec()])  # 有规格但没有该单位换算
+    assert type(error.value) is ValueError
+    original = ValueError.__init__
+    monkeypatch.setattr(warehouse_data.MissingSpecError, "__init__", lambda self, *a: original(self, "改写后的报错"))
+    with pytest.raises(ValueError, match="请先维护该sku主数据信息"):
+        prepare([], [dict(order, sku_id="B", name="货品B")], [spec()], WarehouseLayout(), "slotting")
