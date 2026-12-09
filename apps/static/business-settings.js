@@ -87,7 +87,7 @@
   get('save').onclick = async () => {
     busy = true; saving = true; window.settingsContext.lock(true); render(); state('正在保存…');
     try {
-      const data = await request({method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rules})});
+      const data = await request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rules})});
       rules = data.rules; dirty = false; state('已保存，下次货位推荐生效');
     } catch (error) { state(`保存失败：${error.message}`); }
     finally { busy = false; saving = false; window.settingsContext.lock(false); render(); state(get('status').textContent); }

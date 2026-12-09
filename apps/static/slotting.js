@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id), state = {inventory:null, orders:null, specs:null, result:null};
-  let busy=false, locationRows=[];
+  let busy=false, restoring=true, locationRows=[];
   const fullCode=id=>{const m=/^C(\d+)-(\d+)-(\d+)$/.exec(id);return m?'01406-03-C-'+m[1].padStart(2,'0')+'-'+m[3].padStart(2,'0')+'-'+m[2].padStart(3,'0'):id;};
   function visibleLocations(){
     const selection=window.warehouseConfigScope;
@@ -13,7 +13,7 @@
   // 项目编码以仓库配置下拉框为准（后端 project_scope），这里不再单独维护映射。
   function projectCode(scope,name){return scope?.project_codes?.[name]??name;}
   fetch('/whshelve/api/warehouse/locations').then(r=>{if(!r.ok)throw Error('货位主数据加载失败');return r.json();}).then(data=>{locationRows=data.rows;syncLayout();}).catch(e=>{$('layout-status').textContent=e.message;});
-  function ready(){ $('plan').disabled=busy||!state.inventory||!state.orders||!selectedScope(); }
+  function ready(){ $('plan').disabled=busy||restoring||!state.inventory||!state.orders||!selectedScope(); }
   function invalidate(){state.result=null;const tools=document.querySelector('.route-tools');if(tools)tools.hidden=true;$('result').disabled=true;ready();}
   const apiBase = document.body.dataset.apiBase || '/whshelve/api/slotting';
   const ordersTitle = document.body.dataset.ordersTitle || '入库订单信息';
@@ -67,8 +67,10 @@
     $('route-distance').textContent=leg?'本段 '+Number(leg.distance).toFixed(2)+' 米（含层间距离）':'';
   };
   async function showAlgorithm(settings){
+    const scope=planningScope(),link=$('settings-link');
+    if(link)link.href='/whshelve/settings'+(scope?'?'+new URLSearchParams(scope):'');
     try {
-      if(!settings){const scope=planningScope();if(!scope){$('algorithm').textContent='加载单个项目订单后显示';return;}const query='?'+new URLSearchParams(scope);const response=await fetch('/whshelve/api/settings'+query);if(!response.ok)throw new Error();settings=await response.json();}
+      if(!settings){if(!scope){$('algorithm').textContent='加载单个项目订单后显示';return;}const query='?'+new URLSearchParams(scope);const response=await fetch('/whshelve/api/settings'+query,{cache:'no-store'});if(!response.ok)throw new Error();settings=await response.json();}
       const picking=apiBase.includes('picking');
       const backend=settings[picking?'picking_path':'slotting'].backend;
       $('algorithm').textContent=({heuristic:'启发式',copt:'COPT（杉数）',ortools:'OR-Tools'})[backend]||backend;
@@ -92,6 +94,12 @@
     const projects=[...new Set(planningOrders().map(r=>r.project_name))];
     return projects.length===1?{...base,project_code:projectCode(scope,projects[0])}:null;
   }
+  if($('settings-link'))$('settings-link').onclick=event=>{
+    if(!planningScope()){
+      event.preventDefault();
+      $('message').textContent=selectedScope()?'请先选择具体项目，或加载单个项目订单后再进入设置。':'仓库配置尚未加载或保存完成，请稍后再进入设置。';
+    }
+  };
   if(typeof window!=='undefined')window.addEventListener('warehouse-config-loading',invalidate);
   if(typeof window!=='undefined')window.addEventListener('warehouse-config-saved',()=>{showAlgorithm();invalidate();syncLayout();});
   showAlgorithm();
@@ -100,6 +108,7 @@
     const status = $(kind+'-status');
     status.textContent='正在加载…'; if(button)button.disabled=true;
     try {
+      await draftReady;
       const options = file ? {method:'POST',body:new FormData()} : {};
       if(file)options.body.append('file',file);
       const response=await fetch(apiBase+'/inputs/'+kind+(file?'':'/sample'),options);
@@ -110,6 +119,7 @@
       status.textContent=data.filename+' · '+data.count+' 条'+(data.warnings.length?' · '+data.warnings.length+' 项提示':'');
       document.querySelector('[data-details="'+kind+'"]').disabled=false;
       syncLayout();
+      await saveInputs();
     } catch(error) {status.textContent='加载失败：'+error.message+(state[kind]?'（保留上次有效数据）':'');}
     finally {if(button)button.disabled=false;}
   }
@@ -118,9 +128,11 @@
   $('specs-file').onchange=async event=>{
     const file=event.target.files[0];if(!file)return;
     try{
+      await draftReady;
       const body=new FormData();body.append('file',file);
       const response=await fetch('/whshelve/api/warehouse/specs',{method:'POST',body});const data=await readResponse(response);
       state.specs=data;$('specs-status').textContent=data.filename+' · '+data.count+' 条';invalidate();
+      await saveInputs();
     }catch(error){$('specs-status').textContent=error.message;}
     event.target.value='';
   };
@@ -142,7 +154,7 @@
       const data=await readResponse(response);
       state.result=data;$('result').disabled=false;
       const message=data.status==='partial'&&data.shortages?.length?'存在缺货，缺货详细信息请查看结果页面\n已输出可满足部分':data.message;
-      $('message').textContent=message+(data.total_distance!=null?' · '+Number(data.total_distance).toFixed(2)+' 米':'');
+      $('message').textContent=message+(data.status!=='failed'&&data.total_distance!=null?' · '+Number(data.total_distance).toFixed(2)+' 米':'');
       if(data.status==='failed'||data.shortages?.length||data.unassigned?.length)alert(data.message);
       if(data.status!=='failed'){
         const targets=[...new Set((data.assignments||data.picks||[]).map(row=>row.slot_id))];
@@ -183,4 +195,32 @@
     $('warnings').textContent=data.warnings.join('\n');$('details-title').textContent=(button.dataset.details==='inventory'?'当前现存量':ordersTitle)+' · '+data.count+' 条';$('details').showModal();
   });
   $('close-details').onclick=()=>$('details').close();
+  // 解析后的输入暂存在服务器；sessionStorage 只按标签页和任务记录编号，标签页关闭即清空。
+  const draftKey='warehouse-inputs:'+apiBase;
+  function saveInputs() {
+    try{window.sessionStorage.setItem(draftKey,JSON.stringify(Object.fromEntries(['inventory','orders','specs'].filter(kind=>state[kind]?.upload_id).map(kind=>[kind,state[kind].upload_id]))));}
+    catch{$('message').textContent='输入数据已加载，但暂存失败，离开页面后可能需要重新上传。';}
+  }
+  const draftReady=(async()=>{
+    try{
+      if(typeof window==='undefined'||!window.sessionStorage)return;
+      const ids=JSON.parse(window.sessionStorage.getItem(draftKey)||'{}');
+      let expired=false;
+      for(const kind of ['inventory','orders','specs']){
+        if(!ids[kind])continue;
+        const response=await fetch('/whshelve/api/warehouse/uploads/'+ids[kind],{cache:'no-store'});
+        if(!response.ok){expired=true;continue;}
+        const data=await response.json();
+        state[kind]=data;
+        $(kind+'-status').textContent=data.filename+' · '+data.count+' 条'+(data.warnings?.length?' · '+data.warnings.length+' 项提示':'');
+        if(kind!=='specs')document.querySelector('[data-details="'+kind+'"]').disabled=false;
+      }
+      if(expired){saveInputs();$('message').textContent='部分暂存数据已过期，请重新上传。';}
+      syncLayout();showAlgorithm();
+    }catch{$('message').textContent='暂存数据读取失败，请重新上传。';}
+    finally{restoring=false;ready();}
+  })();
+  if(typeof window!=='undefined')window.addEventListener('pageshow',event=>{
+    if(event.persisted){showAlgorithm();invalidate();syncLayout();}
+  });
 })();

@@ -48,7 +48,7 @@
   function configure(){
     const values={enabled:$('turnover-enabled').checked,source:$('turnover-source').value};
     return run(async()=>{settings=await request('/whshelve/api/sku-turnover/settings',{
-      method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});
       render(settings.enabled?await request('/whshelve/api/sku-turnover'):null);$('status').textContent='设置已保存，下次规划生效。';});
   }
   $('turnover-enabled').onchange=configure;$('turnover-source').onchange=configure;

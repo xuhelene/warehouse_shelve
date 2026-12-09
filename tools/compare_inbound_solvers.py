@@ -46,7 +46,8 @@ def save(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
 
-def run(case, backend, config, folder, *, copt_session=None, copt_distance_cache=None):
+def run(case, backend, config, folder, *, copt_session=None, copt_distance_cache=None,
+        borrowing=None, scenario_project=None):
     metrics = dict(backend=backend, passed=False)
     result = None
     try:
@@ -63,10 +64,17 @@ def run(case, backend, config, folder, *, copt_session=None, copt_distance_cache
         if not math.isfinite(weight) or weight < 0:
             raise ValueError("层间距离权重必须为非负有限值")
         layout = WarehouseLayout(weight)
-        stock, orders, caps = prepare(case["inventory"], case["orders"], case["specs"], layout, "slotting")
-        if "slots" in case:
+        raw_stock, other_stock, borrowing_info = case["inventory"], [], None
+        if borrowing is not None:
+            from tools.inbound_borrowing_cases import configure
+            raw_stock, other_stock, borrowing_info = configure(case, layout, borrowing, scenario_project)
+            save(folder / "borrowing.json", borrowing_info)
+            metrics.update(borrowing=borrowing, primary_slot_count=len(layout.primary_slots),
+                           borrowed_candidate_count=len(layout.borrowed_slots))
+        stock, orders, caps = prepare(raw_stock, case["orders"], case["specs"], layout, "slotting")
+        if borrowing is None and "slots" in case:
             layout.slots = {s: layout.slots[s] for s in case["slots"]}
-        if any(r["base_quantity"] and not r.get("staging") and r["slot_id"] not in layout.slots for r in stock):
+        if any(r["base_quantity"] and not r.get("staging") and not r.get("blocked") and r["slot_id"] not in layout.slots for r in stock):
             raise ValueError("受限布局缺少已有库存货位")
         original = deepcopy((stock, orders, caps))
         grades = {tuple(g[:3]): g[3] for g in case.get("grades", [])}
@@ -93,6 +101,12 @@ def run(case, backend, config, folder, *, copt_session=None, copt_distance_cache
         if original != (stock, orders, caps):
             raise ValueError("求解修改了输入快照")
         validate(stock, orders, caps, layout, result)
+        if borrowing_info is not None:
+            borrowed = layout.borrowed_slots
+            metrics.update(borrowed_used_slots=len({r["slot_id"] for r in result["assignments"] if r["slot_id"] in borrowed}),
+                           borrowed_boxes=str(sum((r["boxes"] for r in result["assignments"] if r["slot_id"] in borrowed), Decimal(0))))
+            result["benchmark_borrowing"] = borrowing_info
+            result["remaining_inventory"].extend(deepcopy(other_stock))
         boxes = sum((r["boxes"] for r in result["assignments"]), Decimal(0))
         penalty = sum(r["level"] not in preferred_levels(r) for r in result["assignments"])
         stages = result.get("solver_stages", [])
@@ -190,6 +204,8 @@ def main(argv=None):
     parser.add_argument("--start-date", type=date.fromisoformat)
     parser.add_argument("--end-date", type=date.fromisoformat)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--borrowing", choices=("off", "all"), help="固定输入借位对照：关闭或允许其他项目全部空闲货位")
+    parser.add_argument("--scenario-project", help="无项目字段的合成场景所对应的真实货位项目")
     parser.add_argument("--time-limit", type=float, default=60)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--mip-gap", type=float, default=0.005)
@@ -216,7 +232,8 @@ def main(argv=None):
         parser.error("specs/start-date/end-date仅用于data-dir")
     dataset_report = None
     try:
-        config = SolverSettings(time_limit_s=args.time_limit, threads=args.threads, mip_gap=args.mip_gap).model_dump()
+        config = SolverSettings(backend=backends[0] if len(backends) == 1 else "heuristic",
+                                time_limit_s=args.time_limit, threads=args.threads, mip_gap=args.mip_gap).model_dump()
         config["aggregate_full"] = args.model_variant == "aggregate"
         config["copt_read_mode"] = args.copt_read
         config["copt_objectives"] = args.copt_objectives
@@ -249,7 +266,8 @@ def main(argv=None):
             packages[package] = None
     save(folder / "environment.json", dict(python=platform.python_version(), system=platform.platform(),
                                            machine=platform.machine(), processor=platform.processor(), packages=packages,
-                                           config=config, repeats=args.repeats, copt_env=args.copt_env, backends=backends))
+                                           config=config, repeats=args.repeats, copt_env=args.copt_env, backends=backends,
+                                           borrowing=args.borrowing, scenario_project=args.scenario_project))
     print(f"精确模型版本: {args.model_variant}; COPT环境: {args.copt_env}; COPT解读取: {args.copt_read}; "
           f"COPT目标: {args.copt_objectives}; 距离缓存: {args.copt_distance_cache}; 启发式保持原算法", flush=True)
     rows = []
@@ -268,7 +286,8 @@ def main(argv=None):
                     output = target / f"{repeat + 1:02d}_{backend}"
                     output.mkdir()
                     values = run(case, backend, {**config, "backend": backend}, output,
-                                 copt_session=session, copt_distance_cache=distance_cache)
+                                 copt_session=session, copt_distance_cache=distance_cache,
+                                 borrowing=args.borrowing, scenario_project=args.scenario_project)
                     values.update(case_index=index, id=case.get("id", str(index)), repeat=repeat + 1)
                     rows.append(values)
                     print(f"{'PASS' if values['passed'] else 'FAIL'} {values['id']} #{repeat + 1} {backend}: "
@@ -307,6 +326,7 @@ def main(argv=None):
     fields += ["aggregate_full", "original_groups", "model_groups", "aggregated_classes",
                "assignment_variables", "baseline_assignment_variables", "removed_assignment_variables"]
     fields += ["environment_reused", "model_cleanup"]
+    fields += ["borrowing", "primary_slot_count", "borrowed_candidate_count", "borrowed_used_slots", "borrowed_boxes"]
     fields += ["copt_read_mode", "variable_read_calls", "variable_values_read"]
     fields += ["copt_objectives_requested", "copt_objectives_actual", "copt_solve_calls", "objective_fallback_reason",
                "distance_unit", "preference_weight", "max_combined_coefficient", "combined_objective_upper_bound"]

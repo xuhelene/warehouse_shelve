@@ -1,4 +1,4 @@
-"""生成需求 V0.13 入库测试场景；运行时不访问平台、不改业务样例。"""
+"""生成需求 V0.15 入库测试场景；运行时不访问平台、不改业务样例。"""
 import json
 from pathlib import Path
 
@@ -15,6 +15,7 @@ def row(sku="A", qty="10", slot="C15-1-1", owner="O", **extra):
 
 def scenarios():
     specs = [dict(编码=sku, 所属客户=owner, 货品名称=sku, 托含量=str(cap),
+                  每层箱数="10", 每托最大叠放层数=str(cap // 10),
                   主单位="瓶", 转换前单位1="瓶", 转换后单位1="箱", 转换比="1")
              for owner in ("O", "P") for sku, cap in (("A", 40), ("B", 60), ("C", 20))]
     cases = []

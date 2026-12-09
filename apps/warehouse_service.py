@@ -7,10 +7,12 @@ from io import BytesIO
 import json
 import math
 import re
+import time
 from uuid import uuid4
 from zipfile import BadZipFile
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.encoders import jsonable_encoder
 from apps.uploads import read_upload
 from fastapi.responses import HTMLResponse, Response
 from openpyxl import Workbook
@@ -31,6 +33,7 @@ from modules.picking_path import planning_service as outbound_service
 from modules.picking_path.presentation import summarize_picks
 
 router = APIRouter(tags=["warehouse-planning"])
+UPLOAD_TTL_SECONDS = 24 * 3600
 
 
 @router.get("/api/warehouse/locations")
@@ -49,6 +52,7 @@ def get_location_borrowing(scope: dict = Depends(get_scope)):
 
 
 @router.put("/api/warehouse/locations/borrowing")
+@router.post("/api/warehouse/locations/borrowing")
 def put_location_borrowing(values: location_borrowing.BorrowingSettings, scope: dict = Depends(get_scope)):
     try:
         with use_scope(scope):
@@ -75,12 +79,38 @@ def get_sku_master_data(sku_ids: list[str], request: dict) -> list[dict]:
     raise NotImplementedError("远程SKU GET尚未联调，请使用文件规格数据")
 
 
+def _keep_upload(data):
+    """暂存解析结果，页面离开后按编号取回；超过保留时长的暂存顺便删除。"""
+    folder = runtime_path("results/uploads")
+    folder.mkdir(parents=True, exist_ok=True)
+    expired = time.time() - UPLOAD_TTL_SECONDS
+    for path in folder.glob("*.json"):
+        try:
+            if path.stat().st_mtime < expired:
+                path.unlink()
+        except OSError:
+            pass  # 并发请求可能已删除
+    data = {**jsonable_encoder(data), "upload_id": uuid4().hex}
+    (folder / f"{data['upload_id']}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return data
+
+
+@router.get("/api/warehouse/uploads/{upload_id}")
+def read_kept_upload(upload_id: str):
+    path = runtime_path(f"results/uploads/{upload_id}.json")
+    fresh = re.fullmatch(r"[a-f0-9]{32}", upload_id) and path.exists() and path.stat().st_mtime >= time.time() - UPLOAD_TTL_SECONDS
+    if not fresh:
+        raise HTTPException(status_code=404, detail="暂存数据已过期，请重新上传")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 async def _load_input(module, kind, content=None, filename=""):
     operation = {"slotting": "入库", "picking-path": "出库"}.get(module)
     if operation is None:
         raise HTTPException(status_code=404, detail="未知任务")
     try:
-        return await run_in_threadpool(load_input, kind, content, filename, operation=operation)
+        data = await run_in_threadpool(load_input, kind, content, filename, operation=operation)
+        return await run_in_threadpool(_keep_upload, data)
     except (ValueError, OSError, BadZipFile) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -98,7 +128,8 @@ async def upload_input(module: str, kind: str, file: UploadFile = File(...)):
 @router.post("/api/warehouse/specs")
 async def upload_specs(file: UploadFile = File(...)):
     try:
-        return await run_in_threadpool(load_specs, await read_upload(file), file.filename or "")
+        data = await run_in_threadpool(load_specs, await read_upload(file), file.filename or "")
+        return await run_in_threadpool(_keep_upload, data)
     except (ValueError, OSError, BadZipFile) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -204,6 +235,23 @@ def download_result_excel(run_id: str):
         for column, (_, label) in enumerate(columns, 1):
             shortages.cell(1, column).font = Font(bold=True)
             shortages.column_dimensions[get_column_letter(column)].width = 48 if label == "名称" else 24
+    if result.get("packing_estimates"):
+        packing = workbook.create_sheet("混托预计摆放")
+        packing.append(["货位", "堆码层（自下而上）", "左右位置（面向通道）", "SKU", "预计箱数", "需同托整理", "说明"])
+        for plan in result["packing_estimates"]:
+            for position in plan["positions"]:
+                values = [location_code(plan["slot_id"]), position["layer"], position["side"], position["sku_id"],
+                          float(position["boxes"]), "是" if plan["requires_rearrangement"] else "否",
+                          "保守预估；标识朝向通道，允许同托整理、不换货位"]
+                packing.append(values)
+                for cell in packing[packing.max_row]:
+                    if isinstance(cell.value, str):
+                        cell.data_type = "s"
+        packing.freeze_panes = "A2"
+        packing.auto_filter.ref = packing.dimensions
+        for column in range(1, 8):
+            packing.cell(1, column).font = Font(bold=True)
+            packing.column_dimensions[get_column_letter(column)].width = 58 if column == 7 else 26
     output = BytesIO()
     workbook.save(output)
     return Response(output.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -313,11 +361,17 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
             raise ValueError("库存和订单仓库必须与所选配置仓库一致")
         task_service = inbound_service if operation == "slotting" else outbound_service
         result.update(task_service.plan(inventory, orders, capacities, layout, payload, config))
-        if operation == "slotting" and not borrowing.enabled and result.get("unassigned"):
-            message = "本项目可用货位不足，本次入库失败。请在设置页面的货位信息管理中配置可用货位。"
+        if operation == "slotting" and result.get("unassigned"):
+            reasons = "；".join(dict.fromkeys(r["reason"].replace("库位不足，需要移库", "可用货位不足或存放限制未满足")
+                                            for r in result["unassigned"]))
+            details = (f"现有占用、容量、混托摆放预估及业务规则限制下，无法满足全部入库需求，本次入库失败。{reasons}。"
+                       + ("请在设置页面的货位信息管理中调整货位借用范围后重新规划；扩大范围不保证能够解决。" if borrowing.enabled else
+                          "请在设置页面的货位信息管理中配置可用货位，或开启并指定货位借用范围后重新规划。"))
+            message = "入库失败：货位不足或存放条件不满足，请调整货位或借用范围后重试。"
             result.update(status="failed", message=message, assignments=[], legs=[], total_distance=0,
-                          remaining_inventory=deepcopy(inventory),
-                          unassigned=[{**row, "reason": message} for row in orders])
+                          remaining_inventory=deepcopy(inventory), packing_estimates=[],
+                          unassigned=[{**row, "reason": details} for row in orders])
+            result["warnings"] = [w for w in result["warnings"] if "为左右半层摆放的保守预估" not in w]
         result.setdefault("warnings", []).extend(inventory_warnings)
         result["project_name"] = project
         result.setdefault("remaining_inventory", []).extend(other_inventory)

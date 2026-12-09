@@ -39,7 +39,7 @@ def plan(inventory, orders, capacities, layout, payload, config):
         for row in result["unassigned"]:
             key = (row["warehouse_code"], row["owner_code"], row["sku_id"])
             row["reason"] = ("业务规则无可用交集（含专属区域冲突）" if not layout.business_allowed[key]
-                             else "业务规则及现有存放约束下可用货位不足，需要调整规则或移库")
+                             else "业务规则及现有存放约束下可用货位不足，需要调整规则或可用货位配置")
         if result["unassigned"]:
             result["message"] = "部分货物未分配，请查看业务规则及未分配原因"
     return result

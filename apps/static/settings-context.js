@@ -33,20 +33,12 @@
     }
     const next = rows.find(row => String(row.orgCode) === get('org').value && String(row.warehouseCode) === get('warehouse').value && String(row.erpId) === get('erp').value);
     if (!next) throw Error('当前没有受支持的仓库配置');
-    context.lock(true);
-    try {
-      const response = await fetch('/whshelve/api/warehouse/config'+(offline?'?offline=true':''), {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(next)});
-      const data = await response.json();
-      if (!response.ok) throw Error(data.detail || '仓库配置保存失败');
-      selection = next;
-      offline = data.offline ?? offline;
-      get('warehouse-config-status').textContent = offline ? '离线：按组织、仓库、项目保存设置。' : '';
-      if (initial) resolveReady(context.scope);
-      else window.dispatchEvent(new CustomEvent('settings-scope-changed', {detail: context.scope}));
-    } catch (error) {
-      if (selection) restore();
-      get('warehouse-config-status').textContent = error.message + '，请重试。';
-    } finally { context.lock(false); }
+    // 设置页的项目只记在网址中，不写入全局仓库配置，避免改动推荐页的项目。
+    selection = next;
+    window.history?.replaceState(null, '', context.query());
+    get('warehouse-config-status').textContent = offline ? '离线：按组织、仓库、项目保存设置。' : '';
+    if (initial) resolveReady(context.scope);
+    else window.dispatchEvent(new CustomEvent('settings-scope-changed', {detail: context.scope}));
   }
   get('org').addEventListener('change', () => { warehouses(); select(); });
   get('warehouse').addEventListener('change', () => { projects(); select(); });
@@ -57,8 +49,17 @@
       if (!response.ok) throw Error(data.detail || '仓库信息获取失败');
       offline = !!data.offline;
       rows = data.warehouses.filter(row => row.erpId!=='ALL'&&data.supportedOrgCodes.includes(String(row.orgCode)));
-      fill('org', rows, 'orgCode', 'orgName', data.selected?.orgCode ?? data.defaultOrgCode);
-      warehouses(data.selected?.warehouseCode); projects(data.selected?.erpId);
+      const query = new URLSearchParams(window.location?.search || '');
+      const scopeKeys = ['org_code', 'warehouse_code', 'project_code'];
+      let preferred = data.selected, invalid = false;
+      if (scopeKeys.some(key => query.has(key))) {
+        preferred = rows.find(row => [row.orgCode, row.warehouseCode, row.erpId].every((value, index) => String(value) === query.get(scopeKeys[index])));
+        invalid = !preferred;
+      }
+      fill('org', rows, 'orgCode', 'orgName', invalid ? query.get('org_code') : preferred?.orgCode ?? data.defaultOrgCode);
+      warehouses(invalid ? query.get('warehouse_code') : preferred?.warehouseCode); projects(preferred?.erpId);
+      // 作业项目无效时不预选、不保存，等用户手动选择项目后再加载设置。
+      if (invalid) { get('erp').selectedIndex = -1; get('warehouse-config-status').textContent = '当前作业项目不在支持范围内，请手动选择项目。'; return; }
       await select(true);
     } catch (error) { get('warehouse-config-status').textContent = error.message + '，请刷新重试。'; }
   })();

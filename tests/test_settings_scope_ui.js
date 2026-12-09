@@ -16,42 +16,58 @@ function dom() {
   return get;
 }
 
-async function selectors(offline = false) {
-  const get = dom(), events = [], saves = [];
+async function selectors(offline = false, search = '', initialProject = 'P1', serverProject = 'P1') {
+  const get = dom(), events = [], saves = [], urls = [];
   const row = (warehouseCode, erpId) => ({orgCode: '12', orgName: '组织', warehouseCode, warehouseName: warehouseCode, erpId, erpName: erpId});
   const rows = [row('WH01', 'P1'), row('WH01', 'P2'), row('WH02', 'P3')];
-  const window = {dispatchEvent(event) { events.push(event); }};
+  const window = {location: {search}, history: {replaceState: (state, title, url) => urls.push(url)}, dispatchEvent(event) { events.push(event); }};
   vm.runInNewContext(fs.readFileSync('apps/static/settings-context.js', 'utf8'), {
     document: {getElementById: get}, window, URLSearchParams,
     CustomEvent: function(type, options) { Object.assign(this, {type, ...options}); },
     Option: function(text, value) { Object.assign(this, {text, value}); },
     fetch: async (url, request) => ({ok: true, json: async () => {
-      if (request) { const body = JSON.parse(request.body); saves.push(body); if (offline) assert(url.endsWith('?offline=true')); return {...body, offline}; }
-      return {warehouses: rows, supportedOrgCodes: ['12'], defaultOrgCode: '12', selected: rows[0], offline};
+      if (request) { saves.push(request); throw Error('设置页不能保存全局仓库配置'); }
+      return {warehouses: rows, supportedOrgCodes: ['12'], defaultOrgCode: '12', selected: rows.find(row => row.erpId === serverProject) || row('WH01', serverProject), offline};
     }})
   });
+  if (initialProject === null) {
+    await settle();
+    assert.equal(window.settingsContext.scope, undefined);
+    assert.equal(saves.length, 0, '传入范围无效时不能静默保存成列表的第一个项目');
+    assert.equal(get('warehouse-config-status').textContent, '当前作业项目不在支持范围内，请手动选择项目。');
+    assert.equal(get('erp').selectedIndex, -1, '无效作业项目不能预选列表中的项目');
+    const picked = get('erp').children.at(-1).value;
+    get('erp').value = picked; get('erp').listeners.change();
+    assert.equal((await window.settingsContext.ready).project_code, picked, '手动选择项目后加载设置');
+    assert.equal(new URLSearchParams(urls.at(-1)).get('project_code'), picked, '手动选择的项目写入网址');
+    assert.equal(saves.length, 0);
+    return;
+  }
   await window.settingsContext.ready;
   const context = window.settingsContext;
-  assert.equal(context.scope.project_code, 'P1');
-  assert.equal(context.projectName, 'P1');
+  assert.equal(context.scope.project_code, initialProject);
+  assert.equal(context.projectName, initialProject);
+  assert.equal(new URLSearchParams(urls[0]).get('project_code'), initialProject);
   assert.equal(get('warehouse-config-status').textContent.startsWith('离线：'), offline);
   assert(context.query().includes('warehouse_code=WH01'));
   get('erp').value = 'P2'; get('erp').listeners.change(); await settle();
   assert.equal(context.scope.project_code, 'P2');
   assert.equal(context.projectName, 'P2');
   assert.equal(events[0].type, 'settings-scope-changed');
+  assert.equal(new URLSearchParams(urls.at(-1)).get('project_code'), 'P2', '切换项目后刷新仍保持');
   context.guards.push(() => false);
   get('warehouse').value = 'WH02'; get('warehouse').listeners.change(); await settle();
   assert.equal(context.scope.warehouse_code, 'WH01');
   assert.equal(get('warehouse').value, 'WH01');
   assert.equal(get('erp').value, 'P2');
-  assert.equal(saves.length, 2);
+  assert.equal(urls.length, 2, '被拦截的切换不改网址');
   context.guards.pop();
   get('warehouse').value = 'WH02'; get('warehouse').listeners.change(); await settle();
   assert.equal(context.scope.project_code, 'P3');
   context.lock(true); context.lock(true); context.lock(false);
   assert.equal(get('org').disabled, true);
   context.lock(false); assert.equal(get('org').disabled, false);
+  assert.equal(saves.length, 0, '设置页切换项目不能改动推荐页使用的全局仓库配置');
 }
 
 async function algorithms() {
@@ -69,7 +85,10 @@ async function algorithms() {
     fetch: async (url, request) => {
       calls.push(url);
       const key = new URL(url, 'http://localhost').searchParams.get('project_code');
-      if (request) documents[key][url.split('?')[0].split('/').at(-1)] = JSON.parse(request.body);
+      if (request) {
+        assert.equal(request.method, 'POST');
+        documents[key][url.split('?')[0].split('/').at(-1)] = JSON.parse(request.body);
+      }
       return {ok: true, json: async () => ({...documents[key], version: 1, persisted: true})};
     }
   });
@@ -122,7 +141,7 @@ async function turnover() {
       calls.push(url);
       const key = new URL(url, 'http://localhost').searchParams.get('project_code');
       if(new URL(url,'http://localhost').pathname.endsWith('/settings')){
-        if(options)configs[key]=JSON.parse(options.body);
+        if(options){assert.equal(options.method,'POST');configs[key]=JSON.parse(options.body);}
         return {ok:true,json:async()=>configs[key]};
       }
       if (options) documents[key] = result('B');
@@ -182,5 +201,11 @@ async function algorithmLoadingAllowsProjectSwitch(){
 
 (async () => {
   await selectors(); await selectors(true); await algorithms(); await turnover();await algorithmLoadingAllowsProjectSwitch();
+  await selectors(true, '?org_code=12&warehouse_code=WH01&project_code=P2', 'P2', 'ALL');
+  await selectors(false, '?org_code=12&warehouse_code=WH01&project_code=P1', 'P1', 'P2');
+  for (const search of ['?project_code=P1', '?org_code=12&warehouse_code=WH01&project_code=ALL',
+    '?org_code=12&warehouse_code=WH02&project_code=P1', '?org_code=99&warehouse_code=WH01&project_code=P1']) {
+    await selectors(false, search, null);
+  }
   console.log('Settings scope selectors, algorithm and turnover switching checks passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

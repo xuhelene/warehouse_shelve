@@ -22,7 +22,7 @@ async function check(failure=false) {
     window: {settingsContext:context,addEventListener(name, fn) { listeners[name] = fn; }},
     fetch: async (url, options) => ({ok: !(failure&&url.endsWith('/catalog')), json: async () => {
       if(failure&&url.endsWith('/catalog'))return {detail:'目录读取失败'};
-      if (options) { const data = JSON.parse(options.body); saved.push(data); return data; }
+      if (options) { assert.equal(options.method, 'POST'); const data = JSON.parse(options.body); saved.push(data); return data; }
       return url.endsWith('/catalog') ? {skus: [{code: 'A', name: '<SKU>'}],
         owners: [{code: 'O', name: 'Owner', warehouse_code: 'WH'}], warehouses: ['WH']} : {rules: []};
     }})

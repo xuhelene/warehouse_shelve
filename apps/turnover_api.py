@@ -21,6 +21,7 @@ def settings(scope: dict = Depends(get_scope)):
 
 
 @router.put("/settings")
+@router.post("/settings")
 def configure(values: TurnoverSettings, scope: dict = Depends(get_scope)):
     try:
         with use_scope(scope):

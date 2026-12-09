@@ -53,6 +53,26 @@ def test_plan_save_read_result_and_input_validation(client):
     assert client.post("/api/picking-path/plan", json=payload).json()["status"] == "failed"
 
 
+def test_uploaded_inputs_are_kept_by_id_and_expire(client, tmp_path):
+    import os
+    import time
+    content = "编码,货品名称,所属客户,托含量,主单位,转换前单位1,转换比,转换后单位1\nA,A,O,40,瓶,瓶,1,箱\n".encode()
+    first = client.post("/api/warehouse/specs", files={"file": ("sku.csv", content, "text/csv")}).json()
+    kept = client.get("/api/warehouse/uploads/" + first["upload_id"])
+    assert kept.status_code == 200
+    assert kept.json() == first  # 离开页面后取回的数据与上传时返回的一致
+    sample = client.get("/api/slotting/inputs/orders/sample").json()
+    assert client.get("/api/warehouse/uploads/" + sample["upload_id"]).json() == sample
+    assert client.get("/api/warehouse/uploads/../config").status_code == 404
+    assert client.get("/api/warehouse/uploads/" + "0" * 32).status_code == 404
+    path = tmp_path / "results/uploads" / (first["upload_id"] + ".json")
+    old = time.time() - service.UPLOAD_TTL_SECONDS - 1
+    os.utime(path, (old, old))
+    assert client.get("/api/warehouse/uploads/" + first["upload_id"]).status_code == 404
+    client.post("/api/warehouse/specs", files={"file": ("sku.csv", content, "text/csv")})
+    assert not path.exists()  # 新上传时清理超过保留时长的暂存
+
+
 def test_inbound_plan_and_upload_specs(client):
     content = "编码,货品名称,所属客户,托含量,主单位,转换前单位1,转换比,转换后单位1\nA,A,O,40,瓶,瓶,1,箱\n".encode()
     response = client.post("/api/warehouse/specs", files={"file": ("sku.csv", content, "text/csv")})

@@ -1,4 +1,4 @@
-"""立体库 COPT 求解：上架量、距离、层位偏好依次优化。"""
+"""立体库 COPT 求解：先最大化上架量，再按业务优先级优化借位、层位偏好和距离。"""
 from time import monotonic, perf_counter
 from threading import get_ident
 from math import isfinite
@@ -138,8 +138,11 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
         slot_usage = {} if strategy["requested"] == "combined" else None
         x, distance = build_model(cp, COPT, model, groups, occupied, empty, allow_mix, capacities, layout, deadline,
                                   slot_usage=slot_usage)
+        # 首要目标按箱数最大化上架量，而非最大化上架托数；偏好目标统计偏离推荐层位的组数。
         quantity = cp.quicksum(float(groups[i]["row"]["boxes"]) * v for (i, s), v in x.items())
         penalty = cp.quicksum(v for (i, s), v in x.items() if layout.slots[s]["level"] not in preferred_levels(groups[i]))
+        # 字典序：上架箱数最大 → 借位组数最少（若启用）→ 不足一箱尾板进第1层最多（若存在）
+        # → 层位偏好违背最少 → 搬运距离最短；后续阶段须保留前面阶段的最优值。
         objectives = [("quantity", quantity, COPT.MAXIMIZE), ("preference", penalty, COPT.MINIMIZE), ("distance", distance, COPT.MINIMIZE)]
         if getattr(layout, "borrowed_slots", set()):
             borrowed = cp.quicksum(v for (i, s), v in x.items() if s in layout.borrowed_slots)
@@ -158,6 +161,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
             if costs is not None:
                 expression_started = perf_counter()
                 try:
+                    # 仅合并偏好和距离：权重严格压过全部距离变化，保持“偏好先于距离”。
                     combined = penalty * strategy["preference_weight"] + cp.quicksum(costs[s] * used for s, used in slot_usage.items())
                 finally:
                     expression_seconds = perf_counter() - expression_started
@@ -236,6 +240,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                 break
             if name not in {"distance", "combined"}:
                 tick = perf_counter()
+                # 将本阶段最优值转成后续阶段的硬约束，防止为改善低优先级目标牺牲高优先级目标。
                 # 箱数为小数时浮点等式可能因容差不可行；按方向留极小余量固定前一阶段目标。
                 tolerance = 1e-6 * max(1, abs(value))
                 model.addConstr(objective >= value - tolerance if sense == COPT.MAXIMIZE else objective <= value + tolerance)

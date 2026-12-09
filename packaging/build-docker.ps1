@@ -42,6 +42,9 @@ $PersistenceCheck = @'
 import json
 from pathlib import Path
 from core.algorithm_settings import read_settings
+from core.business_settings import read_settings as read_business
+from core.location_borrowing import read_settings as read_borrowing
+from core.sku_turnover import read_settings as read_turnover
 from core.settings_scope import selection_scope, use_scope
 from core.warehouse_config import read_warehouse_config
 
@@ -51,6 +54,9 @@ assert all(json.loads(path.read_text())['status'] == 'feasible' for path in file
 with use_scope(selection_scope(read_warehouse_config())):
     settings = read_settings()
     assert all(settings[key]['threads'] == 2 for key in ('slotting', 'picking_path'))
+    assert len(read_business().rules) == 1 and read_business().rules[0].kind == 'owner'
+    assert not read_borrowing().enabled and len(read_borrowing().ranges) == 1
+    assert not read_turnover().enabled and read_turnover().source == 'history'
 print('PASS persisted results and scoped settings after container recreation')
 '@
 & $Docker run --rm --mount "type=bind,source=$TestRoot/results,target=/app/results" --mount "type=bind,source=$TestRoot/config,target=/app/config" warehouse-shelve:linux-amd64 python -c $PersistenceCheck
@@ -58,9 +64,14 @@ if ($LASTEXITCODE -ne 0) { throw "Persistence verification failed" }
 & $Docker save -o "$Delivery/warehouse-shelve-linux-amd64.tar" warehouse-shelve:linux-amd64
 if ($LASTEXITCODE -ne 0) { throw "Docker export failed" }
 Copy-Item compose.yaml "$Delivery/compose.yaml"
-Copy-Item packaging/deploy.sh, packaging/DOCKER.md, packaging/smoke-docker.py $Delivery
+Copy-Item client.ini "$Delivery/client.ini"
+Copy-Item packaging/deploy.sh, packaging/smoke-docker.py $Delivery
 $DeployScript = Join-Path $Delivery 'deploy.sh'
 [IO.File]::WriteAllText($DeployScript, [IO.File]::ReadAllText($DeployScript).Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
 $Hash = (Get-FileHash "$Delivery/warehouse-shelve-linux-amd64.tar" -Algorithm SHA256).Hash.ToLowerInvariant()
 "$Hash  warehouse-shelve-linux-amd64.tar" | Set-Content "$Delivery/SHA256.txt" -Encoding ascii
+$ArchiveFiles = @('warehouse-shelve-linux-amd64.tar', 'compose.yaml', 'client.ini', 'deploy.sh',
+                  'smoke-docker.py', 'container-test.log', 'SHA256.txt')
+Compress-Archive -LiteralPath ($ArchiveFiles | ForEach-Object { Join-Path $Delivery $_ }) -DestinationPath "$Delivery.zip" -Force
 Write-Host "Delivery: $Delivery"
+Write-Host "Archive: $Delivery.zip"

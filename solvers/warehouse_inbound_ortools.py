@@ -42,11 +42,14 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
         model.BoolVar, model.Add, model.Sum, groups, occupied, empty,
         allow_mix, capacities, layout, deadline,
     )
+    # 上架量按箱数计；偏好惩罚按偏离推荐层位的组数计，不按箱数加权。
     quantity = model.Sum(float(groups[i]["row"]["boxes"]) * v for (i, s), v in x.items())
     penalty = model.Sum(v for (i, s), v in x.items()
                         if layout.slots[s]["level"] not in preferred_levels(groups[i]))
     selected, stages, warnings = [], [], []
     params = pywraplp.MPSolverParameters()
+    # 字典序与COPT一致：箱数最大 → 借位最少（可选）→ 不足一箱尾板进第1层最多（可选）
+    # → 层位偏好违背最少 → 距离最短；通过逐阶段求解和锁定最优值实现。
     objectives = [("quantity", quantity), ("preference", penalty), ("distance", distance)]
     if getattr(layout, "borrowed_slots", set()):
         borrowed = model.Sum(v for (i, s), v in x.items() if s in layout.borrowed_slots)
@@ -107,6 +110,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
             warnings.append(f"{name}阶段未证明最优，返回当前可行方案")
             break
         if name != "distance":
+            # 把已证明最优的本阶段目标作为后续硬约束，保护高优先级目标。
             # 箱数为小数时浮点等式可能因容差不可行；按方向留极小余量固定前一阶段目标。
             tolerance = 1e-6 * max(1, abs(value))
             model.Add(objective >= value - tolerance if name in {"quantity", "subbox"} else objective <= value + tolerance)

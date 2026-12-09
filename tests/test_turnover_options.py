@@ -124,10 +124,11 @@ def api_client(history, tmp_path, monkeypatch):
     return TestClient(app)
 
 
-def test_settings_and_both_update_routes(api_client, history):
+@pytest.mark.parametrize('method', ['PUT', 'POST'])
+def test_settings_and_both_update_routes(api_client, history, method):
     assert api_client.get("/api/sku-turnover/settings").json() == dict(enabled=False, source="recent")
     config = dict(enabled=True, source="history")
-    assert api_client.put("/api/sku-turnover/settings", json=config).json() == config
+    assert api_client.request(method, "/api/sku-turnover/settings", json=config).json() == config
     result = api_client.post("/api/sku-turnover/update", files={"file": ("history.csv", history.to_csv(index=False).encode())})
     assert result.status_code == 200, result.text
     assert result.json()["end_date"] == "2020-01-31"
@@ -137,10 +138,10 @@ def test_settings_and_both_update_routes(api_client, history):
     assert failed.status_code == 422
     assert failed.json()["detail"] == "上传文件为空，请选择包含数据的 CSV 或 XLSX 文件"
     assert api_client.get("/api/sku-turnover").json()["run_id"] == saved_run
-    api_client.put("/api/sku-turnover/settings", json=dict(enabled=True, source="recent"))
+    api_client.request(method, "/api/sku-turnover/settings", json=dict(enabled=True, source="recent"))
     result = api_client.post("/api/sku-turnover/recent")
     assert result.status_code == 200, result.text
     assert result.json()["end_date"] == "2026-12-02" and result.json()["rows"] == []
-    api_client.put("/api/sku-turnover/settings", json=config)
+    api_client.request(method, "/api/sku-turnover/settings", json=config)
     assert api_client.get("/api/sku-turnover").json()["end_date"] == "2020-01-31"
-    assert api_client.put("/api/sku-turnover/settings", json=dict(enabled=True, source="bad")).status_code == 422
+    assert api_client.request(method, "/api/sku-turnover/settings", json=dict(enabled=True, source="bad")).status_code == 422

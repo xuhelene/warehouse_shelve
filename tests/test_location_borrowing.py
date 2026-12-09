@@ -82,7 +82,9 @@ def test_disabled_shortage_fails_whole_run(isolated, engine, backend):
     assert result["status"] == "failed", result["message"]
     assert result["assignments"] == result["remaining_inventory"] == result["legs"] == []
     assert result["total_distance"] == 0
-    assert "设置页面" in result["message"] and "货位信息管理" in result["message"]
+    assert result["message"] == "入库失败：货位不足或存放条件不满足，请调整货位或借用范围后重试。"
+    assert all("现有占用、容量" in row["reason"] for row in result["unassigned"])
+    assert all("设置页面" in row["reason"] and "货位信息管理" in row["reason"] for row in result["unassigned"])
     assert sum(float(r["base_quantity"]) for r in result["unassigned"]) == 80
 
 
@@ -90,9 +92,11 @@ def test_disabled_shortage_fails_whole_run(isolated, engine, backend):
 def test_cannot_use_unselected_foreign_slots(isolated, engine, backend):
     configure()
     result = run(isolated, backend, 120)
-    assert result["status"] == "partial", result["message"]
-    assert {r["slot_id"] for r in result["assignments"]} == {"C15-45-2", "C16-1-5"}
-    assert sum(float(r["base_quantity"]) for r in result["unassigned"]) == 40
+    assert result["status"] == "failed", result["message"]
+    assert result["assignments"] == result["legs"] == result["remaining_inventory"] == []
+    assert result["total_distance"] == 0
+    assert "借用范围" in result["message"]
+    assert sum(float(r["base_quantity"]) for r in result["unassigned"]) == 120
 
 
 @pytest.mark.parametrize("backend", ["heuristic", "ortools", "copt"])
@@ -142,17 +146,18 @@ def test_borrowing_does_not_bypass_sku_reserved_ranges(isolated, engine, backend
     rules = business_settings.BusinessSettings(rules=[dict(warehouse_code="WH01", kind="sku", code="B", **area())])
     monkeypatch.setattr(business_settings, "read_settings", lambda: rules)
     result = run(isolated, backend, 40, [item(OLD, "C15-45-2", "40")])
-    assert result["status"] == "partial", result["message"]
+    assert result["status"] == "failed", result["message"]
     assert result["assignments"] == []
 
 
-def test_api_isolation_persistence_and_invalid_save_keeps_previous(isolated):
+@pytest.mark.parametrize('method', ['PUT', 'POST'])
+def test_api_isolation_persistence_and_invalid_save_keeps_previous(isolated, method):
     app = FastAPI(); app.include_router(service.router)
     client = TestClient(app)
     url = "/api/warehouse/locations/borrowing"
     assert client.get(url, params=SCOPE).json()["enabled"] is False
     values = dict(enabled=True, ranges=[area(), area(column=2)])
-    assert client.put(url, params=SCOPE, json=values).json() == values
+    assert client.request(method, url, params=SCOPE, json=values).json() == values
     data = client.get(url, params=SCOPE).json()
     assert data["project_name"] == OLD and data["ranges"] == values["ranges"]
     assert {r["project_name"] for r in data["locations"]} == {NEW}
@@ -162,6 +167,6 @@ def test_api_isolation_persistence_and_invalid_save_keeps_previous(isolated):
                     dict(enabled=True, ranges=[area() | dict(level_start=6)]),
                     dict(enabled=True, ranges=[area() | dict(column_start=20, column_end=22, level_start=1, level_end=2)]),
                     dict(enabled="false", ranges=[]), dict(enabled=True, ranges=[area() | dict(rack_start=15.5)])]:
-        assert client.put(url, params=SCOPE, json=invalid).status_code == 422
+        assert client.request(method, url, params=SCOPE, json=invalid).status_code == 422
         assert client.get(url, params=SCOPE).json()["ranges"] == values["ranges"]
     assert client.get(url, params=SCOPE | dict(project_code="ALL")).status_code == 422

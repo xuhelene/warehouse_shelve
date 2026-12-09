@@ -26,6 +26,7 @@ build/
 results/
 /config/scopes/
 /config/settings_legacy_scope.json
+/client.ini
 
 .DS_Store
 Thumbs.db

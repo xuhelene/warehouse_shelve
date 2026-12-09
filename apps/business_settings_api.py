@@ -21,6 +21,7 @@ def get_settings(scope: dict = Depends(get_scope)):
 
 
 @router.put("")
+@router.post("")
 def put_settings(values: BusinessSettings, scope: dict = Depends(get_scope)):
     try:
         if any(rule.warehouse_code != scope["warehouse_code"] for rule in values.rules):

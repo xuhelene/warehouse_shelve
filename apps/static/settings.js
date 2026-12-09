@@ -62,7 +62,7 @@
     if(!$('settings-form').reportValidity())return;
     const module=current, values={...drafts[current]};busy=true;window.settingsContext.lock(true);support();$('defaults').disabled=true;$('algorithm-status').textContent='正在保存…';
     try{
-      const response=await fetch('/whshelve/api/settings/'+module+window.settingsContext.query(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});const data=await response.json();
+      const response=await fetch('/whshelve/api/settings/'+module+window.settingsContext.query(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});const data=await response.json();
       if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'配置无效，请检查数值范围。');
       saved[module]={...data[module]};version=data.version;persisted=true;
       $('algorithm-status').textContent='配置已保存 · 版本 '+version+'；下次规划使用此配置。';

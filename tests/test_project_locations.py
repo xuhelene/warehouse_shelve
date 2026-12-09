@@ -18,6 +18,13 @@ def synthetic_owner(monkeypatch):
     monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name="O", aliases=[]))
 
 
+@pytest.fixture(autouse=True)
+def isolated_settings(tmp_path, monkeypatch):
+    from core import settings_scope
+    monkeypatch.setattr(settings_scope, "runtime_path", lambda relative: tmp_path / relative)
+    monkeypatch.setattr(settings_scope, "migrate_legacy", lambda: None)
+
+
 def item(project=OLD, slot="C15-1-1", qty="10"):
     return dict(project_name=project, project_code="ZWLWH-XM009" if project==OLD else "",
         sku_id="A", name="A", owner_code="O", warehouse_code="WH01", order_no="SO",
@@ -116,11 +123,12 @@ def test_catalog_rejects_duplicates_and_invalid_rows():
 
 def test_turnover_filters_same_owner_sku_by_project(monkeypatch):
     from core import sku_turnover
-    content = ('操作类型,操作时间,仓库编码,货主编码,货品编码,主单位数量,转换率,项目名称\n'
-               '入库,2026-11-01,WH01,O,A,40,1,老窖城配项目\n'
-               '出库,2026-11-01,WH01,O,A,90,1,泸州荆楚项目\n').encode()
+    content = ('操作类型,操作时间,仓库编码,货主编码,货品编码,订单单位数量,订单单位,项目名称\n'
+               '入库,2026-11-01,WH01,O,A,40,箱,老窖城配项目\n'
+               '出库,2026-11-01,WH01,O,A,90,箱,泸州荆楚项目\n').encode()
     monkeypatch.setattr(sku_turnover,"current_scope",lambda:dict(warehouse_code="WH01",project_code="12"))
-    result = sku_turnover.calculate(content,"orders.csv",date(2026,11,1))
+    specs = [dict(编码="A", 主单位="瓶", 转换前单位1="瓶", 转换比="1", 转换后单位1="箱")]
+    result = sku_turnover.calculate(content,"orders.csv",date(2026,11,1),specs=specs)
     assert result["rows"][0]["movement_boxes"]=="40"
     assert result["outbound_rows"]==0
 

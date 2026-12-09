@@ -3,6 +3,7 @@ from copy import deepcopy
 from decimal import Decimal
 from time import monotonic
 from core.business_settings import slot_allowed
+from modules.slotting.inbound_packing import add_constraints, estimate, result_estimates
 
 
 def check_deadline(deadline):
@@ -19,6 +20,7 @@ def prepare_groups(inventory, orders, capacities, layout, grades, deadline=float
     for row in orders:
         cap = capacities[row["owner_code"], row["sku_id"]]
         remaining = row["base_quantity"]
+        # 按SKU托盘容量预先拆成整托和尾托；模型只分配整组，不再拆分组内数量。
         while remaining:
             check_deadline(deadline)
             quantity = min(remaining, cap * row["conversion_ratio"])
@@ -28,6 +30,7 @@ def prepare_groups(inventory, orders, capacities, layout, grades, deadline=float
             remaining -= quantity
     empty = set(getattr(layout, "inbound_allowed", layout.slots)) - occupied.keys()
     primary_empty = empty & getattr(layout, "primary_slots", empty)
+    # 本项目总空位不足，或第1层空位不足以放尾托时，才启用后续混托约束。
     allow_mix = len(groups) > len(primary_empty) or sum(g["tail"] for g in groups) > sum(layout.slots[s]["level"] == 1 for s in primary_empty)
     return groups, occupied, empty, allow_mix
 
@@ -82,29 +85,36 @@ def model_statistics(groups, modeled, x, enabled):
 
 def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allow_mix,
                            capacities, layout, deadline, *, slot_usage=None):
+    # x[i, slot]=1表示将组i放入该货位；未创建变量的组合即为禁止分配。
     x, by_slot = {}, {}
     for i, group in enumerate(groups):
         check_deadline(deadline)
         row = group["row"]
         candidates = []
         for slot, info in layout.slots.items():
+            # 硬约束：货位须满足类型、入库范围、项目归属和SKU/货主专属区域规则。
             if not slot_allowed(layout, row, slot):
                 continue
             rows = occupied.get(slot, [])
             if slot not in empty:
+                # 已占用货位可接收尾托；允许同托整理，但不换货位。
                 if not (allow_mix and group["tail"] and info["level"] == 1 and rows
-                        and len({r["sku_id"] for r in rows}) == 1
                         and all(r.get("project_name") == row.get("project_name") for r in rows)
                         and rows[0]["owner_code"] == row["owner_code"]):
                     continue
-                old_cap = capacities.get((rows[0]["owner_code"], rows[0]["sku_id"]))
-                if old_cap is None or sum(r["boxes"] for r in rows) >= old_cap:
+                old_caps = [capacities.get((r["owner_code"], r["sku_id"])) for r in rows]
+                # 已满托、超容或容量未知的现存货位禁止追加，不通过移库腾位。
+                if any(c is None for c in old_caps) or sum(r["boxes"] for r in rows) >= min(old_caps):
                     continue
+                if len({r["sku_id"] for r in rows + [row]}) > 1 and estimate(rows + [row]) is None:
+                    continue
+            # 整托禁止放第1层；尾托的第1层要求是偏好，仍可分配到其他层。
             if not group["tail"] and info["level"] == 1:
                 continue
             x[i, slot] = binary(f"x_{i}_{slot}")
             candidates.append(x[i, slot])
             by_slot.setdefault(slot, []).append(i)
+        # 单组至多分配一次；聚合类至多分配其成员数。允许不分配，由上架量目标尽量补足。
         add(sum_terms(candidates) <= len(group.get("members", [i])))
     distance_terms = []
     for slot, indices in by_slot.items():
@@ -116,33 +126,40 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
             assigned = sum_terms(variables)
             if slot_usage is not None:
                 slot_usage[slot] = assigned
+            # 非共享货位至多接收一组，距离按一次备货区到货位的搬运计费。
             add(assigned <= 1)
             distance_terms.append(slot_distance * assigned)
             continue
         used = binary(f"used_{slot}")
         if slot_usage is not None:
             slot_usage[slot] = used
+        # used与“至少有一组入位”等价，共享同一货位的多组只计一次搬运距离。
         add(used <= sum_terms(variables))
         for v in variables:
             add(v <= used)
         distance_terms.append(slot_distance * used)
-        # 同一货主，新增托之间仅不同SKU尾托可以合并。
+        # 新组托保留不同SKU尾托合并规则；已有托盘可接收同SKU多条新批次。
         for pos, i in enumerate(indices):
             check_deadline(deadline)
             a = groups[i]["row"]
             for j in indices[pos + 1:]:
                 b = groups[j]["row"]
                 if (a.get("project_name") != b.get("project_name")
-                        or a["owner_code"] != b["owner_code"] or a["sku_id"] == b["sku_id"]):
+                        or a["owner_code"] != b["owner_code"]
+                        or (a["sku_id"] == b["sku_id"] and slot not in occupied)):
                     add(x[i, slot] + x[j, slot] <= 1)
         rows = occupied.get(slot, [])
         stock_boxes = sum((r["boxes"] for r in rows), Decimal(0))
         total = sum_terms(float(groups[i]["row"]["boxes"]) * x[i, slot] for i in indices)
         max_cap = max(groups[i]["cap"] for i in indices)
         if rows:
-            add(total <= float(capacities[rows[0]["owner_code"], rows[0]["sku_id"]] - stock_boxes))
+            # 所有已有SKU均参与限容，不能只读取第一种SKU。
+            add(total <= float(min(capacities[r["owner_code"], r["sku_id"]] for r in rows) - stock_boxes))
         for i in indices:
+            # 选中组i时，总箱数还须满足其SKU容量；未选中时用大M放松该式。
+            # 因此混托总量受所有已选SKU中的最小容量限制。
             add(total <= float(groups[i]["cap"] - stock_boxes) + float(max_cap + stock_boxes) * (1 - x[i, slot]))
+        add_constraints(binary, add, sum_terms, groups, rows, indices, slot, x, used)
     return x, sum_terms(distance_terms)
 
 
@@ -153,6 +170,7 @@ def is_subbox(group):
 
 
 def preferred_levels(group):
+    # 软偏好：偏离这些层位仍可入库，但会增加偏好目标中的惩罚次数。
     if group["tail"]:
         return {1}
     return {"高": {2}, "中": {2, 3, 4}, "无": {2, 3, 4, 5}}.get(group["grade"], {5})
@@ -177,9 +195,11 @@ def build_result(inventory, layout, groups, occupied, allow_mix, selected, stage
             warnings.append(f"现存混托货位{slot}不在第1层，保留占用且不追加货物；需另行移库处理")
     expected = 3 + bool(getattr(layout, "borrowed_slots", set())) + any(is_subbox(g) for g in groups)
     optimal = len(stages) == expected and all(stage.get("proven_optimal", False) for stage in stages)
+    packing, packing_warnings = result_estimates(inventory, assignments)
+    warnings.extend(packing_warnings)
     return dict(status="partial" if unassigned else "feasible",
                 optimality="optimal" if optimal else "not_proven", assignments=assignments,
                 remaining_inventory=deepcopy(inventory) + deepcopy(assignments), unassigned=unassigned,
                 warnings=warnings, legs=legs, total_distance=sum(leg["distance"] for leg in legs),
                 message="库位不足，需要移库" if unassigned else f"入库{backend}规划完成", solver_stages=stages,
-                solve_time_s=monotonic() - started, allow_mix=allow_mix)
+                solve_time_s=monotonic() - started, allow_mix=allow_mix, packing_estimates=packing)

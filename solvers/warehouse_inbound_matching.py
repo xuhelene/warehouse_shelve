@@ -45,10 +45,13 @@ def match(groups, empty, layout, deadline):
     assignment_arcs = {}
     for i, group in enumerate(groups):
         check_deadline(deadline)
+        # 每组供应1单位流，必须在“分配一货位”和“不上架”中二选一。
+        # 不上架按损失箱数计高额费用，从而优先最大化上架箱数。
         flow.set_node_supply(i, 1)
         flow.add_arc_with_capacity_and_unit_cost(i, sink, 1, skipped_costs[i])
         preferred = preferred_levels(group)
         for j, slot in enumerate(slots, count):
+            # 只有合法空货位才建弧；整托禁止第1层，尾托可去其他层但计偏好费用。
             if not slot_allowed(layout, group["row"], slot):
                 continue
             level = layout.slots[slot]["level"]
@@ -57,6 +60,7 @@ def match(groups, empty, layout, deadline):
                         + (level not in preferred) * preference_weight + distance_costs[slot])
                 arc = flow.add_arc_with_capacity_and_unit_cost(i, j, 1, cost)
                 assignment_arcs[arc] = (i, slot)
+    # 货位到汇点容量为1，保证一托一位；汇点接收全部流，包括未上架组。
     for j in range(count, sink):
         flow.add_arc_with_capacity_and_unit_cost(j, sink, 1, 0)
     flow.set_node_supply(sink, -count)

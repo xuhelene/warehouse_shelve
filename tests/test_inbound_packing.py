@@ -1,0 +1,210 @@
+"""保守半层估算及已有混托追加的三后端回归。"""
+from collections import defaultdict
+from decimal import Decimal as D
+
+import pytest
+
+from tests.test_acceptance_requirements import (
+    INBOUND_BACKENDS, area, configure_borrowing, env, item, run, specs,
+)
+from tests.test_inbound_copt import engine
+
+
+def check_positions(result, stock):
+    for plan in result["packing_estimates"]:
+        rows = [r for r in stock + result["assignments"] if r["slot_id"] == plan["slot_id"]]
+        expected, packed = defaultdict(D), defaultdict(D)
+        for row in rows:
+            expected[row["sku_id"]] += D(str(row["boxes"] if "boxes" in row else row["quantity"]))
+        places = set()
+        for position in plan["positions"]:
+            place = position["layer"], position["side"]
+            assert place not in places
+            places.add(place)
+            assert 1 <= position["layer"] <= plan["max_stack_layers"]
+            assert position["side"] in {"左", "右"}
+            assert 0 < D(str(position["boxes"])) <= plan["half_layer_capacity"]
+            packed[position["sku_id"]] += D(str(position["boxes"]))
+        assert packed == expected
+        assert len(packed) <= 6
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_multiple_appends_keep_batches_and_share_one_trip(env, backend):
+    env.slots = {"C15-1-1"}
+    stock = [item("A", 1, "C15-1-1", ts="2025-01-01"), item("B", 1, "C15-1-1")]
+    orders = [item(s, 5) for s in "CDE"]
+    result = run(env, "slotting", stock, orders, {("O", s): 40 for s in "ABCDE"}, backend)
+    assert result["status"] == "feasible", result["message"]
+    assert all(a["appended"] and a["mixed"] for a in result["assignments"])
+    assert len(result["legs"]) == 1
+    assert result["remaining_inventory"][0]["timestamp"].startswith("2025-01-01")
+    assert result["packing_estimates"][0]["requires_rearrangement"] is True
+    assert any("原托盘内整理" in w for w in result["warnings"])
+    check_positions(result, stock)
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_six_skus_accept_existing_sku_and_count_batches_once(env, backend):
+    env.slots = {"C15-1-1"}
+    stock = [item(s, 1, "C15-1-1") for s in "ABCDEF"]
+    stock.append(item("A", 1, "C15-1-1", ts="2025-01-01"))
+    result = run(env, "slotting", stock, [item("A", 1), item("A", 1, order="SO2")],
+                 {("O", s): 40 for s in "ABCDEF"}, backend)
+    assert result["status"] == "feasible", result["message"]
+    assert result["packing_estimates"][0]["used_half_layers"] == 6
+    assert len(result["assignments"]) == 2
+    check_positions(result, stock)
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_five_skus_cannot_accept_two_new_skus(env, backend):
+    env.slots = {"C15-1-1", "C15-1-2"}
+    stock = [item(s, 1, "C15-1-1") for s in "ABCDE"]
+    result = run(env, "slotting", stock, [item("F", 1), item("G", 1)],
+                 {("O", s): 40 for s in "ABCDEFG"}, backend)
+    assert result["status"] == "feasible", result["message"]
+    assert sum(a["appended"] for a in result["assignments"]) == 1
+    check_positions(result, stock)
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+@pytest.mark.parametrize("existing", [False, True])
+def test_unused_half_layer_space_is_not_shared(env, backend, existing):
+    env.slots = {"C15-1-1"}
+    caps = {("O", s): 20 for s in "ABC"}
+    data = [dict(s, 每托最大叠放层数="2") for s in specs(caps)]
+    stock = [item(s, 6, "C15-1-1") for s in "AB"] if existing else []
+    orders = [item("C", 6)] if existing else [item(s, 6) for s in "ABC"]
+    # 总量18箱小于20箱，但每SKU占两个半层，共需6个，超过可用4个。
+    result = run(env, "slotting", stock, orders, caps, backend, specs=data)
+    assert result["status"] == "failed"
+    assert result["assignments"] == result["legs"] == result["packing_estimates"] == []
+    assert result["total_distance"] == 0
+    assert len(result["remaining_inventory"]) == len(stock)
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_unselected_small_sku_does_not_reduce_mixed_capacity(env, backend):
+    env.slots = {"C15-1-1", "C15-1-2"}
+    caps = {("O", s): 40 for s in "ABX"}
+    data = [dict(s, 每层箱数="2", 每托最大叠放层数="1") if s["编码"] == "X" else s for s in specs(caps)]
+    result = run(env, "slotting", [], [item("A", 6), item("B", 6), item("X", 1)], caps, backend, specs=data)
+    assert result["status"] == "feasible", result["message"]
+    assert {a["sku_id"] for a in result["assignments"] if a["level"] == 1} == {"A", "B"}
+    assert result["packing_estimates"][0]["half_layer_capacity"] == 5
+    check_positions(result, [])
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+@pytest.mark.parametrize("value", ["", "0", "-1", "1.5", "NaN", "Infinity"])
+@pytest.mark.parametrize("field", ["每层箱数", "每托最大叠放层数"])
+def test_invalid_layer_specs_allow_independent_storage_only(env, backend, value, field):
+    env.slots = {"C15-1-1", "C15-1-2"}
+    caps = {("O", s): 40 for s in "AB"}
+    data = [dict(s, **{field: value}) if s["编码"] == "A" else s for s in specs(caps)]
+    result = run(env, "slotting", [], [item("A", 1), item("B", 1)], caps, backend, specs=data)
+    assert result["status"] == "feasible", result["message"]
+    assert len({a["slot_id"] for a in result["assignments"]}) == 2
+    assert not result["packing_estimates"]
+    assert any("A" in w and "不参与混托" in w for w in result["warnings"])
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_existing_small_capacity_and_missing_specs_are_not_ignored(env, backend):
+    env.slots = {"C15-1-1", "C15-1-2"}
+    caps = {("O", "A"): 60, ("O", "B"): 20, ("O", "C"): 40}
+    stock = [item("A", 5, "C15-1-1"), item("B", 10, "C15-1-1")]
+    result = run(env, "slotting", stock, [item("C", 6)], caps, backend)
+    assert result["status"] == "feasible", result["message"]
+    assert result["assignments"][0]["appended"] is False
+    data = [dict(s, 每层箱数="") if s["编码"] == "B" else s for s in specs(caps)]
+    result = run(env, "slotting", stock, [item("C", 1)], caps, backend, specs=data)
+    assert result["status"] == "feasible", result["message"]
+    assert result["assignments"][0]["appended"] is False
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_borrowing_shortage_preserves_stock_and_rejects_all_orders(env, backend):
+    env.slots = {"C15-1-1", "C15-1-2", "C16-1-2"}
+    configure_borrowing([area(16, 1, 2)])
+    stock = [item("B", 5, "C15-1-1")]
+    result = run(env, "slotting", stock, [item("A", 120)], {("O", s): 40 for s in "AB"}, backend)
+    assert result["status"] == "failed"
+    assert result["assignments"] == result["legs"] == result["packing_estimates"] == []
+    assert len(result["remaining_inventory"]) == 1
+    assert result["remaining_inventory"][0]["base_quantity"] == "5"
+    assert sum(D(r["base_quantity"]) for r in result["unassigned"]) == 120
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_odd_layer_capacity_rounds_down_and_partial_boxes_round_up(env, backend):
+    env.slots = {"C15-1-1"}
+    caps = {("O", s): 40 for s in "AB"}
+    data = [dict(s, 每层箱数="9", 每托最大叠放层数="2") for s in specs(caps)]
+    result = run(env, "slotting", [], [item("A", 4), item("B", base=1, ratio=6)], caps,
+                 backend, ratios={"B": 6}, specs=[dict(s, 转换比="6") if s["编码"] == "B" else s for s in data])
+    assert result["status"] == "feasible", result["message"]
+    assert result["packing_estimates"][0]["half_layer_capacity"] == 4
+    assert result["packing_estimates"][0]["used_half_layers"] == 2
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_conflicting_layer_specs_disable_mixing(env, backend):
+    env.slots = {"C15-1-1", "C15-1-2"}
+    caps = {("O", s): 40 for s in "AB"}
+    data = specs(caps)
+    data.append(dict(data[0], 每层箱数="8"))
+    result = run(env, "slotting", [], [item("A", 1), item("B", 1)], caps, backend, specs=data)
+    assert result["status"] == "feasible"
+    assert len({a["slot_id"] for a in result["assignments"]}) == 2
+    assert not result["packing_estimates"]
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_same_sku_other_owner_does_not_supply_packing_specs(env, backend):
+    env.slots = {"C15-1-1", "C15-1-2"}
+    caps = {("O", "A"): 40, ("O", "B"): 40, ("P", "A"): 40}
+    data = [dict(s, 每层箱数="2", 每托最大叠放层数="1") if s["货主编码"] == "P" else s for s in specs(caps)]
+    result = run(env, "slotting", [], [item("A", 6), item("B", 6), item("A", 1, owner="P")],
+                 caps, backend, specs=data)
+    assert result["status"] == "feasible", result["message"]
+    assert {a["owner_code"] for a in result["assignments"] if a["level"] == 1} == {"O"}
+    assert result["packing_estimates"][0]["half_layer_capacity"] == 5
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+@pytest.mark.parametrize("fallback", [False, True])
+def test_selected_small_layer_limits_apply_to_all_skus(env, backend, fallback):
+    env.slots = {"C15-1-1"} | ({"C15-1-2"} if fallback else set())
+    caps = {("O", s): 40 for s in "ABX"}
+    data = [dict(s, 每层箱数="2", 每托最大叠放层数="1") if s["编码"] == "X" else s for s in specs(caps)]
+    stock = [item("X", 1, "C15-1-1")]
+    result = run(env, "slotting", stock, [item("A", 1), item("B", 1)], caps, backend, specs=data)
+    if fallback:
+        assert result["status"] == "feasible", result["message"]
+        assert sum(a["appended"] for a in result["assignments"]) == 1
+        assert result["packing_estimates"][0]["half_layer_capacity"] == 1
+        assert result["packing_estimates"][0]["max_stack_layers"] == 1
+        check_positions(result, stock)
+    else:
+        assert result["status"] == "failed"
+        assert not result["assignments"] and not result["packing_estimates"]
+        assert not any("原托盘内整理" in w for w in result["warnings"])
+
+
+def test_export_contains_existing_and_new_packing_rows(env, monkeypatch):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    from apps import warehouse_service as service
+
+    env.slots = {"C15-1-1"}
+    stock = [item("A", 1, "C15-1-1"), item("B", 1, "C15-1-1")]
+    result = run(env, "slotting", stock, [item("C", 2)], {("O", s): 40 for s in "ABC"})
+    assert result["status"] == "feasible"
+    monkeypatch.setattr(service, "read_run", lambda _: result)
+    book = load_workbook(BytesIO(service.download_result_excel(result["run_id"]).body))
+    sheet = book["混托预计摆放"]
+    rows = list(sheet.values)[1:]
+    assert [(r[1], r[2], r[3], r[4], r[5]) for r in rows] == [
+        (1, "左", "A", 1, "是"), (1, "右", "B", 1, "是"), (2, "左", "C", 2, "是")]

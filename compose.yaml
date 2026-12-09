@@ -10,5 +10,6 @@ services:
     restart: unless-stopped
     init: true
     volumes:
+      - ./client.ini:/app/client.ini:ro
       - ./results:/app/results
       - ./config:/app/config

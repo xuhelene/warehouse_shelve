@@ -73,6 +73,7 @@ def _route(rows, capacities, layout, task, distance, deadline=None, emit=False):
     def unload():
         nonlocal current, load, limit, total, trip_start
         if load:
+            # 返回备货区卸货的路段也计入目标，卸货后才重置载量和本托容量。
             total += distance(current, "STAGING")
             if emit:
                 leg = layout.leg(current, "STAGING")
@@ -91,13 +92,16 @@ def _route(rows, capacities, layout, task, distance, deadline=None, emit=False):
         while remaining:
             if deadline is not None and monotonic() >= deadline:
                 raise TimeoutError("出库路径规划达到时间上限，未发布不完整方案")
+            # 同托容量取已装SKU与当前SKU容量的最小值；本次最多取该SKU一托数量。
             new_limit = min(limit, cap) if limit is not None else cap
             take_boxes = min(Fraction(remaining) / ratio, cap)
+            # 同SKU允许按整箱/主单位规则拆取以填满余量；无法取货时先回库卸货。
             if row["sku_id"] in loaded_skus and take_boxes > new_limit - load:
                 take_boxes = _split_boxes(new_limit - load, Fraction(remaining), ratio, row.get("order_unit"))
                 if not take_boxes:
                     unload()
                     continue
+            # 不同SKU不能靠任意拆分塞满托盘；整段装不下时开启下一趟。
             if load and load + take_boxes > new_limit:
                 unload()
                 continue
@@ -161,13 +165,16 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
     selected, shortages = [], []
     for order in orders:
         need = order["base_quantity"]
+        # 只能从订单对应货主和SKU选货；选货在路线优化前固定，不能为缩短距离换批次。
         sources = [r for rows in slots.values() for r in rows if r["owner_code"] == order["owner_code"] and r["sku_id"] == order["sku_id"]]
         if any(r["base_unit"] != order["base_unit"] or r["conversion_ratio"] != order["conversion_ratio"] for r in sources):
             raise ValueError(f"{order['sku_id']}库存与订单的单位换算不一致")
+        # 顺序：正常货位优先于临时货位、尾板优先、FIFO时间优先，再按距离和货位编码打破平局。
         sources.sort(key=lambda r: (r["slot_id"] in temporary, not tail[r["slot_id"]], r["timestamp"], layout.leg("STAGING", r["slot_id"])["distance"], r["slot_id"]))
         for row in sources:
             if monotonic() >= deadline:
                 raise TimeoutError("出库库存选择达到时间上限")
+            # 取货量不超过订单剩余需求和可用库存，逐次扣减避免重复占用。
             take = min(need, row["available_base"])
             if take <= 0:
                 continue
@@ -184,6 +191,7 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
                                   fulfilled_quantity=order["base_quantity"] - need, shortage_quantity=need, unit=order["base_unit"]))
     tasks = defaultdict(list)
     for row in selected:
+        # 按单模式隔离订单；按波次模式可合单，两种模式始终禁止跨货主同托。
         tasks[("WAVE" if flag else row["order_no"], row["owner_code"])].append(row)
 
     @lru_cache(maxsize=None)
@@ -194,6 +202,7 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
     plans = []
     initial_distance = 0.
     for (task, owner), rows in tasks.items():
+        # 整托独立直送，不参与散货分托和路径重排；COPT、OR-Tools也共享此规则。
         full, loose = _separate_full_pallets(rows, capacities)
         for pallet in full:
             baseline = _route(pallet, capacities, layout, task, distance, deadline, emit=True)
@@ -228,6 +237,7 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
         value = baseline["distance"]
 
         def evaluate(sequence):
+            # 启发式目标为容量规则解码后的完整往返距离，包含超容触发的所有卸货往返。
             return _route([rows[i] for i in sequence], capacities, layout, task, distance, deadline)["distance"]
 
         def tie_key(sequence):

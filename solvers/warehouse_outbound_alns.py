@@ -26,6 +26,7 @@ def search(evaluate, initial, initial_cost, deadline, tie_key, *, seed=0):
         return cache[key]
 
     def better(value, sequence, old_value, old_sequence):
+        # 最优方案按完整往返距离比较；同距时用稳定排序键打破平局。
         return value < old_value - 1e-9 or (abs(value - old_value) <= 1e-9 and tie_key(sequence) < tie_key(old_sequence))
 
     temperature = max(initial_cost * .05, 1.)
@@ -68,6 +69,7 @@ def search(evaluate, initial, initial_cost, deadline, tie_key, *, seed=0):
                 stats["improvements"] += 1
                 stats["best_trace"].append(best_cost)
                 reward, stale = 8., 0
+            # 退火可临时接受更长路线以跳出局部最优，但最终返回的best仍按最短距离更新。
             if value <= current_cost or random.random() < exp(min(0., (current_cost - value) / temperature)):
                 reward = max(reward, 4. if value < current_cost - 1e-9 else 1.)
                 current, current_cost = candidate, value

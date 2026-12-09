@@ -1,8 +1,36 @@
 """按货主和任务构建带托盘容量的闭合路径模型。"""
+from fractions import Fraction
+from itertools import chain, combinations, islice
+from math import ceil
 from time import monotonic
 
 
-def build_model(cp, copt, model, picks, boxes, limits, distance, deadline):
+CAPACITY_CUT_LIMIT = 255
+
+
+def add_capacity_cuts(cp, model, arcs, slots, boxes, limits, deadline, stats):
+    """每个货位集合至少被 ceil(箱数/最大容量) 条路线访问；不改变整数可行路线。"""
+    groups = {}
+    for i, slot in enumerate(slots):
+        groups.setdefault(slot, []).append(i)
+    parts = list(groups.values())
+    count = len(parts)
+    # 总集合优先，保证最低发车趟数；小集合全枚举，大集合只取单货位和双货位。
+    candidates = (chain.from_iterable(combinations(range(count), size) for size in range(1, count)) if count <= 8 else
+                  chain(combinations(range(count), 1), combinations(range(count), 2)))
+    quantities, capacities = list(map(Fraction, boxes)), list(map(Fraction, limits))
+    stats.update(capacity_cuts=0, capacity_cut_limit=CAPACITY_CUT_LIMIT,
+                 capacity_cut_scope="all_slot_subsets" if count <= 8 else "singletons_pairs_bounded")
+    for selected in islice(chain([range(count)], candidates), CAPACITY_CUT_LIMIT):
+        if monotonic() >= deadline:
+            raise TimeoutError("出库COPT容量切割建模达到时间上限")
+        subset = {i for group in selected for i in parts[group]}
+        lower = ceil(sum(quantities[i] for i in subset) / max(capacities[i] for i in subset))
+        model.addConstr(cp.quicksum(arc for (i, j), arc in arcs.items() if i in subset and j not in subset) >= lower)
+        stats["capacity_cuts"] += 1
+
+
+def build_model(cp, copt, model, picks, boxes, limits, distance, deadline, *, capacity_cuts=False, stats=None):
     # -1 为备货区。拣货点各有一条入弧和出弧，备货区允许多次进出。
     slots = [row["slot_id"] for row in picks]
     depot = -1
@@ -10,6 +38,8 @@ def build_model(cp, copt, model, picks, boxes, limits, distance, deadline):
     locations = {**dict(enumerate(slots)), depot: "STAGING"}
     arcs = {}
     maximum = float(max(limits))
+    # load为到达节点后的累计箱数，capacity为该趟容量上限，position为托内访问序号。
+    # 每个节点的变量上下界将其SKU容量纳入限制，整趟最终受最小SKU容量约束。
     load = [model.addVar(lb=float(boxes[i]), ub=float(limits[i])) for i in nodes]
     capacity = [model.addVar(lb=float(boxes[i]), ub=float(limits[i])) for i in nodes]
     position = [model.addVar(lb=1, ub=len(slots)) for i in nodes]
@@ -21,22 +51,32 @@ def build_model(cp, copt, model, picks, boxes, limits, distance, deadline):
                 raise TimeoutError("出库COPT建模达到时间上限")
             if i == j:
                 continue
+            # 两点箱数之和已超出任一SKU容量时，不可能同托，直接禁用连接弧。
             if i != depot and j != depot and boxes[i] + boxes[j] > min(limits[i], limits[j]):
                 continue
+            # arc=1表示选中i到j的运输段；备货区可连接多条独立闭合路线。
             arc = arcs[i, j] = model.addVar(vtype=copt.BINARY)
             if i != depot:
                 outgoing[i].append(arc)
             if j != depot:
                 incoming[j].append(arc)
                 if i != depot:
-                    # 托内载量递增，容量只能降低。序号约束排除零距离子回路。
+                    # 选弧时累计载量至少增加j的箱数、容量不能增加；未选时用大M放松。
                     model.addConstr(load[j] >= load[i] + float(boxes[j]) - maximum * (1 - arc))
                     model.addConstr(capacity[j] <= capacity[i] + maximum * (1 - arc))
+                    # 访问序号严格递增，排除脱离备货区的子回路，包括零距离子回路。
                     model.addConstr(position[j] >= position[i] + 1 - len(slots) * (1 - arc))
     for i in nodes:
+        # 不得超载；每条拣货明细恰有一条入弧和出弧，必须且只能访问一次。
         model.addConstr(load[i] <= capacity[i])
         model.addConstr(cp.quicksum(incoming[i]) == 1)
         model.addConstr(cp.quicksum(outgoing[i]) == 1)
+    if stats is None:
+        stats = {}
+    stats.update(pick_nodes=len(slots), physical_slots=len(set(slots)), binary_arcs=len(arcs), capacity_cuts=0)
+    if capacity_cuts:
+        add_capacity_cuts(cp, model, arcs, slots, boxes, limits, deadline, stats)
+    # 目标：最小化全部选中运输段的总距离，包含每托从备货区出发及返回的路段。
     model.setObjective(cp.quicksum(distance(locations[i], locations[j]) * arc
                                   for (i, j), arc in arcs.items()), copt.MINIMIZE)
     return arcs
@@ -44,6 +84,7 @@ def build_model(cp, copt, model, picks, boxes, limits, distance, deadline):
 def build_ortools_model(model, slots, boxes, limits, distance, deadline, *, prune=True):
     """用备货区作为公共起终点，每条闭合路径对应一托。"""
     locations = ["STAGING", *slots]
+    # 箱数和容量已由调用方同比例整数化；变量上界保留每个SKU的容量限制。
     loads = [None] + [model.new_int_var(q, cap, "") for q, cap in zip(boxes, limits)]
     capacities = [None] + [model.new_int_var(q, cap, "") for q, cap in zip(boxes, limits)]
     arcs, costs = {}, []
@@ -53,17 +94,23 @@ def build_ortools_model(model, slots, boxes, limits, distance, deadline, *, prun
                 raise TimeoutError
             if i == j:
                 continue
+            # 剪去两点合计箱数超过最小SKU容量的弧，不排除任何可行同托路线。
             if prune and i and j and boxes[i - 1] + boxes[j - 1] > min(limits[i - 1], limits[j - 1]):
                 continue
             arc = arcs[i, j] = model.new_bool_var("")
             costs.append(distance(start, end) * arc)
             if j and i:
+                # 仅在选弧时生效：载量精确累加，容量沿路线不增。
                 model.add(loads[j] == loads[i] + boxes[j - 1]).only_enforce_if(arc)
                 model.add(capacities[j] <= capacities[i]).only_enforce_if(arc)
             elif j:
+                # 每次从备货区出发重新计载量，首站载量等于该站拣货箱数。
                 model.add(loads[j] == boxes[j - 1]).only_enforce_if(arc)
     for load, cap in zip(loads[1:], capacities[1:]):
+        # 每个访问点的累计箱数均不得超过所在托的容量。
         model.add(load <= cap)
+    # 节点0为备货区：其他节点各访问一次，所有回路必须经过0，允许多托往返。
     model.add_multiple_circuit([(i, j, arc) for (i, j), arc in arcs.items()])
+    # 与COPT一致：最小化含出发、拣货间移动及回库卸货的完整运输距离。
     model.minimize(sum(costs))
     return arcs

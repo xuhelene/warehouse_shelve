@@ -147,7 +147,7 @@ def test_layout_network_distance_and_lower_crossing():
 
 def store(inv, orders, slots=None, grades=None):
     layout = WarehouseLayout()
-    specs = [dict(编码=sku, 所属客户=owner, 托含量=str(cap), **UNITS)
+    specs = [dict(编码=sku, 所属客户=owner, 托含量=str(cap), 每层箱数="10", 每托最大叠放层数=str(cap // 10), **UNITS)
              for owner in ("O", "P") for sku, cap in {"A": 40, "B": 60}.items()]
     inv, orders, caps = prepare(inv, orders, specs, layout, "slotting")
     if slots is not None:
@@ -188,11 +188,11 @@ def test_independent_first_and_mix_only_shortage():
     assert sum(r["boxes"] for r in result["assignments"]) == 20
 
 
-def test_append_single_sku_not_existing_mixed_and_owner_isolation():
+def test_append_single_and_existing_mixed_with_owner_isolation():
     result = store([row(qty=10)], [row("B", 10)], ["C15-1-1"])
     assert result["assignments"][0]["appended"]
     result = store([row(qty=10), row("B", 10)], [row(qty=1)], ["C15-1-1"])
-    assert result["unassigned"]
+    assert result["assignments"][0]["appended"] and not result["unassigned"]
     result = store([row(qty=10)], [row("B", 10, owner="P")], ["C15-1-1"])
     assert result["unassigned"]
 

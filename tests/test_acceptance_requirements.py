@@ -1,7 +1,7 @@
-"""《立体库项目需求文档》V0.14 第10章验收场景的端到端用例。
+"""《立体库项目需求文档》V0.15 第10章验收场景的端到端用例。
 
 经统一入口 apps.warehouse_service.plan 运行三种后端；用例编号对应 doc/立体库项目测试用例.md。
-需求9.3列明尚未实现的条目以 xfail(strict=True) 标记：实现后会报 XPASS，提醒移除标记。
+混托按允许同托整理、左右半层的保守预估验收，不等同于实测几何校验。
 无COPT许可时，入库COPT沿用 tests/test_inbound_copt.py 的MIP替代引擎验证同一模型。
 """
 from collections import defaultdict
@@ -25,9 +25,6 @@ FULL_CATALOG = location_catalog.read_catalog()["rows"]
 SPECIAL_LOCATIONS = location_catalog.read_catalog()["special_locations"]  # R-05：E001等取自货位表
 INBOUND_BACKENDS = ["heuristic", "ortools", "copt"]
 OUTBOUND_BACKENDS = [("heuristic", "VNS"), ("heuristic", "ALNS"), ("ortools", "VNS")]
-GAP_APPEND = pytest.mark.xfail(strict=True, reason="需求9.3：已有多SKU混托追加尚未实现")
-GAP_SIX_SKU = pytest.mark.xfail(strict=True, reason="需求9.3：每托最多6种SKU上限尚未实现")
-GAP_BORROW_FAIL = pytest.mark.xfail(strict=True, reason="需求9.3：开启借用后仍不足时整体失败尚未实现")
 
 
 @pytest.fixture
@@ -66,12 +63,14 @@ def item(sku="A", boxes=10, slot=None, owner="O", project=OLD, ts="2026-01-01", 
 def specs(caps, ratios=None):
     ratios = ratios or {}
     return [dict(编码=sku, 货品名称=sku + "名称", 货主编码=owner, 托含量=str(cap), 主单位="瓶",
+                 每层箱数="10", 每托最大叠放层数="4",
                  转换前单位1="瓶", 转换比=str(ratios.get(sku, 1)), 转换后单位1="箱")
             for (owner, sku), cap in caps.items()]
 
 
 def run(env, operation, inventory, orders, caps, backend="heuristic", algorithm="VNS", ratios=None, **extra):
-    payload = dict(settings_scope=SCOPE, inventory=inventory, orders=orders, specs=specs(caps, ratios), **extra)
+    payload = dict(settings_scope=SCOPE, inventory=inventory, orders=orders, specs=specs(caps, ratios))
+    payload.update(extra)
     original = deepcopy(payload)
     settings = {k: dict(backend=backend, time_limit_s=10, threads=1, mip_gap=0, heuristic_algorithm=algorithm)
                 for k in ("slotting", "picking_path")}
@@ -225,7 +224,6 @@ def test_in09_shortage_without_borrowing_fails_whole_run(env, backend):
     assert "货位信息管理" in result["message"]
 
 
-@GAP_BORROW_FAIL
 @pytest.mark.parametrize("backend", INBOUND_BACKENDS)
 def test_in10_shortage_with_borrowing_still_fails_whole_run(env, backend):
     env.slots = {"C15-1-2", "C16-1-5", "C16-2-5"}
@@ -246,7 +244,6 @@ def test_in11_borrowing_stays_within_authorized_range(env, backend):
     assert all(a["project_name"] == OLD for a in result["assignments"])
 
 
-@GAP_APPEND
 @pytest.mark.parametrize("backend", INBOUND_BACKENDS)
 def test_in12_append_to_existing_multi_sku_pallet(env, backend):
     env.slots = {"C15-1-1", "C15-1-2"}
@@ -269,7 +266,6 @@ def test_in13_no_seventh_sku_on_existing_six_sku_pallet(env, backend):
     check_inbound(result, stock, caps)
 
 
-@GAP_SIX_SKU
 @pytest.mark.parametrize("backend", INBOUND_BACKENDS)
 def test_in14_new_mixed_pallet_has_at_most_six_skus(env, backend):
     env.slots = {"C15-1-1"} | {f"C15-{c}-2" for c in range(2, 9)}

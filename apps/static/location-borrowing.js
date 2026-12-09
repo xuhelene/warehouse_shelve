@@ -68,7 +68,7 @@
     if (enabled && !ranges.length) { state('请选择并添加至少一段允许借用的货位范围'); return; }
     busy = true; context.lock(true); render(); state('正在保存…');
     try {
-      const data = await request({method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({enabled, ranges})});
+      const data = await request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({enabled, ranges})});
       ranges = data.ranges; get('enabled').value = String(data.enabled); dirty = false;
       state('已保存，下次入库推荐生效');
     } catch (error) { state('保存失败：' + error.message); }

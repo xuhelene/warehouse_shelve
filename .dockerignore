@@ -1,5 +1,6 @@
 **
 !requirements.txt
+!client.ini
 !apps/
 !apps/**
 !core/
@@ -23,3 +24,16 @@
 !config/location_catalog.json
 **/__pycache__/
 **/*.pyc
+**/doc/
+**/docs/
+**/*.md
+**/*.rst
+**/*.doc
+**/*.docx
+**/*.pdf
+**/*.rtf
+**/*.odt
+**/*.ppt
+**/*.pptx
+**/*.txt
+!requirements.txt

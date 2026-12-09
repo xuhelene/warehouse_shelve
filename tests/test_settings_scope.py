@@ -58,6 +58,33 @@ def test_legacy_belongs_only_to_original_selection(isolated):
     assert json.loads(old.read_text())['slotting']['time_limit_s'] == 77
 
 
+def test_explicit_scope_before_warehouse_selection(isolated, monkeypatch):
+    from apps.settings_api import router as algorithms
+    from apps.business_settings_api import router as business
+    from apps.turnover_api import router as turnover
+    from apps.warehouse_service import router as warehouse
+    monkeypatch.setattr(scope, "read_warehouse_config", lambda: None)
+    old = isolated / 'config/algorithm_config.json'
+    old.parent.mkdir(parents=True)
+    old.write_text(SettingsDocument(slotting=SolverSettings(time_limit_s=77)).model_dump_json(), encoding='utf-8')
+    app = FastAPI()
+    for router in (algorithms, business, turnover, warehouse):
+        app.include_router(router)
+    client = TestClient(app)
+    assert client.get('/api/settings').status_code == 422
+    response = client.get('/api/settings', params=CURRENT)
+    assert response.status_code == 200
+    assert response.json()['slotting']['time_limit_s'] == 10
+    assert client.get('/api/business-settings', params=CURRENT).json() == {'rules': []}
+    for path in ('/api/sku-turnover', '/api/sku-turnover/settings', '/api/warehouse/locations/borrowing'):
+        assert client.get(path, params=CURRENT).status_code == 200
+    assert not (isolated / 'config/settings_legacy_scope.json').exists()
+    assert json.loads(old.read_text())['slotting']['time_limit_s'] == 77
+    # 保存全局仓库配置后，再按原有规则迁移历史配置。
+    monkeypatch.setattr(scope, "read_warehouse_config", lambda: dict(orgCode="12", warehouseCode="WH01", erpId="12"))
+    assert client.get('/api/settings', params=CURRENT).json()['slotting']['time_limit_s'] == 77
+
+
 @pytest.mark.parametrize('changes', [dict(org_code='13'), dict(warehouse_code='WH02'), dict(project_code='P2')])
 def test_each_scope_dimension_is_independent(isolated, changes):
     with scope.use_scope(CURRENT):
@@ -76,7 +103,8 @@ def test_each_scope_dimension_is_independent(isolated, changes):
         assert sku_turnover.read_latest()['sku_count'] == 1
 
 
-def test_all_apis_use_explicit_scope_and_validate_warehouse(isolated):
+@pytest.mark.parametrize('method', ['PUT', 'POST'])
+def test_all_apis_use_explicit_scope_and_validate_warehouse(isolated, method):
     from apps.settings_api import router as algorithms
     from apps.business_settings_api import router as business
     from apps.turnover_api import router as turnover
@@ -85,13 +113,19 @@ def test_all_apis_use_explicit_scope_and_validate_warehouse(isolated):
         app.include_router(router)
     client = TestClient(app)
     other = CURRENT | dict(project_code='P2')
-    response = client.put('/api/settings/slotting', params=CURRENT, json=SolverSettings(time_limit_s=31).model_dump())
+    response = client.request(method, '/api/settings/slotting', params=CURRENT, json=SolverSettings(time_limit_s=31).model_dump())
     assert response.status_code == 200
     assert response.json()['scope'] == CURRENT
     assert client.get('/api/settings', params=other).json()['slotting']['time_limit_s'] == 10
-    assert client.put('/api/business-settings', params=CURRENT, json={'rules': [shelf()]}).status_code == 200
+    assert client.get('/api/settings', params=CURRENT).json()['slotting']['time_limit_s'] == 31
+    assert client.request(method, '/api/settings/picking_path', params=CURRENT,
+                          json=dict(heuristic_algorithm='ALNS', time_limit_s=23)).status_code == 200
+    assert client.get('/api/settings', params=CURRENT).json()['picking_path']['heuristic_algorithm'] == 'ALNS'
+    assert client.request(method, '/api/settings/slotting', params=CURRENT, json=dict(threads=0)).status_code == 422
+    assert client.get('/api/settings', params=CURRENT).json()['slotting']['time_limit_s'] == 31
+    assert client.request(method, '/api/business-settings', params=CURRENT, json={'rules': [shelf()]}).status_code == 200
     assert client.get('/api/business-settings', params=other).json() == {'rules': []}
-    assert client.put('/api/business-settings', params=CURRENT, json={'rules': [shelf('WH02')]}).status_code == 422
+    assert client.request(method, '/api/business-settings', params=CURRENT, json={'rules': [shelf('WH02')]}).status_code == 422
     response = client.post('/api/sku-turnover/update', params=CURRENT,
                            files={'file': ('orders.csv', HISTORY, 'text/csv')}, data={'end_date': '2026-11-01'})
     assert response.status_code == 200

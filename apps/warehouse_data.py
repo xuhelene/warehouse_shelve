@@ -333,6 +333,22 @@ def prepare(inventory, orders, specs, layout, operation, *, warnings=None):
                 missing[key] = [row["sku_id"], row.get("name", "")]
         else:
             capacities[key] = next(iter(values))
+        if operation == "slotting":
+            # 摆放规格只信任主数据；缺失、冲突或非正整数时禁止参与混托预估。
+            for field, title in (("boxes_per_layer", "每层箱数"), ("max_stack_layers", "每托最大叠放层数")):
+                layer_values = set()
+                for spec in matches:
+                    try:
+                        value = number(spec.get(title, ""), title, positive=True)
+                        layer_values.add(int(value) if value == value.to_integral_value() else None)
+                    except ValueError:
+                        layer_values.add(None)
+                row[field] = next(iter(layer_values)) if len(layer_values) == 1 else None
+    if operation == "slotting" and warnings is not None:
+        unknown = sorted({r["sku_id"] for r in relevant
+                          if not r.get("boxes_per_layer") or not r.get("max_stack_layers")})
+        if unknown:
+            warnings.append("以下SKU缺少有效每层箱数或每托最大叠放层数，不参与混托预估，可独立存放：" + "、".join(unknown))
     if missing:
         raise ValueError(prefix + json.dumps(list(missing.values()), ensure_ascii=False))
     grouped = {}

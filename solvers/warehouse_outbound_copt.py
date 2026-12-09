@@ -1,6 +1,6 @@
 """联合优化出库托盘分组及托内路径。"""
 from fractions import Fraction
-from time import monotonic
+from time import monotonic, perf_counter
 
 from modules.picking_path.outbound_model import build_model
 from solvers.copt_runtime import create_env, load_copt
@@ -17,8 +17,11 @@ def release_model(model):
 
 
 def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
-    """session 为共用的 COPT 环境（Web 求解线程）；未提供时本次新建并关闭环境。"""
+    """正式波次默认启用容量切割；session 为 Web 线程共用环境，未提供时新建并关闭。"""
     deadline = monotonic() + config["time_limit_s"]
+    variant = config.get("outbound_model_variant", "capacity_cuts" if flag == 1 else "baseline")
+    if variant not in {"baseline", "capacity_cuts"}:
+        raise ValueError("出库COPT模型版本必须为baseline或capacity_cuts")
     cp, copt = load_copt()
     stages = []
 
@@ -28,18 +31,25 @@ def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
             return [baseline]
         boxes = [Fraction(row["base_quantity"]) / Fraction(row["conversion_ratio"]) for row in picks]
         limits = [Fraction(capacities[row["owner_code"], row["sku_id"]]) for row in picks]
-        stage = dict(task=task, owner_code=picks[0]["owner_code"], used_incumbent=False)
+        stage = dict(task=task, owner_code=picks[0]["owner_code"], used_incumbent=False,
+                     model_variant=variant, baseline_distance=baseline["distance"],
+                     pick_nodes=len(picks), physical_slots=len({p["slot_id"] for p in picks}),
+                     capacity_cuts=0, modeling_s=0.0, optimizer_s=0.0, model_release_s=0.0)
         stages.append(stage)
         if monotonic() >= deadline:
             stage.update(status="time_limit", used_baseline=True)
             return [baseline]
         model = env.createModel("warehouse_outbound")
         try:
+            tick = perf_counter()
             try:
-                arcs = build_model(cp, copt, model, picks, boxes, limits, distance, deadline)
+                arcs = build_model(cp, copt, model, picks, boxes, limits, distance, deadline,
+                                   capacity_cuts=variant == "capacity_cuts", stats=stage)
             except TimeoutError:
                 stage.update(status="time_limit", used_baseline=True)
                 return [baseline]
+            finally:
+                stage["modeling_s"] = perf_counter() - tick
             remaining = deadline - monotonic()
             if remaining <= 0:
                 stage.update(status="time_limit", used_baseline=True)
@@ -47,7 +57,12 @@ def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
             model.setParam(copt.Param.Threads, config["threads"])
             model.setParam(copt.Param.RelGap, 0)
             model.setParam(copt.Param.TimeLimit, remaining)
-            model.solve()
+            stage["time_limit_s"] = remaining
+            tick = perf_counter()
+            try:
+                model.solve()
+            finally:
+                stage["optimizer_s"] = perf_counter() - tick
             stage["status"] = model.status
             if not model.hasmipsol:
                 stage["used_baseline"] = True
@@ -72,13 +87,19 @@ def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
             if successors or visited != len(picks):
                 stage.update(used_baseline=True, reason="route_validation")
                 return [baseline]
-            if sum(route["distance"] for route in routes) > baseline["distance"]:
-                stage["used_baseline"] = True
+            rebuilt_distance = sum(route["distance"] for route in routes)
+            stage.update(reconstructed_distance=rebuilt_distance, distance_delta=rebuilt_distance - baseline["distance"])
+            if rebuilt_distance > baseline["distance"]:
+                stage.update(used_baseline=True, reason="distance_worse_than_baseline")
                 return [baseline]
             stage["used_incumbent"] = True
             return routes
         finally:
-            release_model(model)  # 环境可能跨请求复用，模型须逐任务释放
+            tick = perf_counter()
+            try:
+                release_model(model)  # 环境可能跨请求复用，模型须逐任务释放
+            finally:
+                stage["model_release_s"] = perf_counter() - tick
 
     env = create_env(cp) if session is None else session.acquire(cp)[0]
     try:
@@ -92,6 +113,7 @@ def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
         if session is None:
             env.close()
     result["solver_stages"] = stages
+    result["model_variant"] = variant
     result["search"]["time_limit_reached"] = any(
         stage["status"] in ("time_limit", copt.TIMEOUT) for stage in stages
     )

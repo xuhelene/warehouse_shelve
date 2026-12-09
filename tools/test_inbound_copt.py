@@ -37,7 +37,7 @@ def validate(inventory, orders, capacities, layout, result):
     def totals(rows):
         quantities = defaultdict(Decimal)
         for row in rows:
-            key = tuple(row.get(k) for k in ("warehouse_code", "owner_code", "sku_id", "order_no", "batch_no", "timestamp", "base_unit", "conversion_ratio"))
+            key = tuple(row.get(k) for k in ("warehouse_code", "project_name", "owner_code", "sku_id", "order_no", "batch_no", "timestamp", "base_unit", "conversion_ratio"))
             quantities[key] += row["base_quantity"]
         return {k: v for k, v in quantities.items() if v}
 
@@ -47,16 +47,19 @@ def validate(inventory, orders, capacities, layout, result):
     require(result["status"] == ("partial" if unassigned else "feasible"), "结果状态不一致")
     occupied = defaultdict(list)
     for row in inventory:
-        if not row.get("staging") and row["base_quantity"]:
+        if not row.get("staging") and not row.get("blocked") and row["base_quantity"]:
             occupied[row["slot_id"]].append(row)
     groups = sum(int(r["base_quantity"] // (capacities[r["owner_code"], r["sku_id"]] * r["conversion_ratio"])) + bool(r["base_quantity"] % (capacities[r["owner_code"], r["sku_id"]] * r["conversion_ratio"])) for r in orders)
     tails = sum(bool(r["base_quantity"] % (capacities[r["owner_code"], r["sku_id"]] * r["conversion_ratio"])) for r in orders)
-    empty = set(layout.slots) - occupied.keys()
+    empty = set(getattr(layout, "primary_slots", layout.slots)) - occupied.keys()
     allow_mix = groups > len(empty) or tails > sum(layout.slots[s]["level"] == 1 for s in empty)
     by_slot = defaultdict(list)
     for row in assigned:
         slot = row["slot_id"]
         require(slot in layout.slots, "未知货位")
+        require(slot in getattr(layout, "inbound_allowed", layout.slots), "分配到禁止入库的货位")
+        project = layout.slots[slot].get("project_name")
+        require(not project or project == row.get("project_name") or slot in getattr(layout, "borrowed_slots", set()), "非法跨项目借位")
         require(row["base_quantity"] > 0 and row["boxes"] == row["base_quantity"] / row["conversion_ratio"], "新增数量无效")
         require(row["tail"] == (row["boxes"] < capacities[row["owner_code"], row["sku_id"]]), "尾托标志错误")
         require(row["tail"] or layout.slots[slot]["level"] > 1, "整托进入一层")
@@ -68,13 +71,15 @@ def validate(inventory, orders, capacities, layout, result):
         mixed = len({r["sku_id"] for r in all_rows}) > 1
         require(all(r["mixed"] == mixed for r in rows), "混托标志错误")
         require(len({r["owner_code"] for r in all_rows}) == 1, "跨货主混托")
+        require(len({r.get("project_name") for r in all_rows}) == 1, "跨项目混托")
         require(sum(r["boxes"] for r in all_rows) <= min(capacities[r["owner_code"], r["sku_id"]] for r in all_rows), "托容量超限")
         if old or len(rows) > 1:
             require(allow_mix and layout.slots[slot]["level"] == 1 and all(r["tail"] for r in rows), "非法混托/追加触发或层位")
-            require(len({r["sku_id"] for r in rows}) == len(rows), "新增同SKU尾托合并")
+            if not old:
+                require(len({r["sku_id"] for r in rows}) == len(rows), "新增同SKU尾托合并")
         if old:
-            require(len({r["sku_id"] for r in old}) == 1, "向已有混托追加")
-            require(sum(r["boxes"] for r in old) < capacities[old[0]["owner_code"], old[0]["sku_id"]], "向已有满托追加")
+            require(sum(r["boxes"] for r in old) < min(capacities[r["owner_code"], r["sku_id"]] for r in old), "向已有满托追加")
+        require(len({r["sku_id"] for r in all_rows}) <= 6, "超过6种SKU")
     require(len(result["legs"]) == len(by_slot) and {leg["end"] for leg in result["legs"]} == set(by_slot), "搬运次数不一致")
     require(all(leg == layout.leg("STAGING", leg["end"]) for leg in result["legs"]), "路径不一致")
     require(abs(result["total_distance"] - sum(layout.leg("STAGING", s)["distance"] for s in by_slot)) < 1e-7, "距离不一致")

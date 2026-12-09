@@ -42,3 +42,40 @@ def test_repartitions_trips_to_reduce_complete_distance(monkeypatch, solver, str
     assert [trip["loaded_boxes"] for trip in result["trips"]] == [10, 10]
     assert sorted(row["sku_id"] for row in result["picks"]) == list("ABCD")
     assert all(row["available_base"] == 0 for row in result["remaining_inventory"])
+
+
+@pytest.mark.parametrize("flag, override, expected", [
+    (1, None, "capacity_cuts"), (0, None, "baseline"), (1, "baseline", "baseline"),
+])
+def test_production_plan_uses_and_saves_capacity_cut_default(tmp_path, monkeypatch, flag, override, expected):
+    from apps import warehouse_service
+    from modules.picking_path import planning_service
+    from solvers import warehouse_inbound_copt
+    from solvers.warehouse_inbound_runtime import InboundCoptRuntime
+    from tests.test_outbound_whole_units import stub_copt
+    from tools.generate_outbound_test_data import scenarios
+
+    stub_copt(monkeypatch)
+    monkeypatch.setattr(warehouse_inbound_copt, "create_env", backend.create_env)
+    monkeypatch.setattr(warehouse_service, "runtime_path", lambda name: tmp_path / name)
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
+    config = dict(backend="copt", time_limit_s=10, threads=1)
+    if override is not None:
+        config["outbound_model_variant"] = override
+    case = next(c for c in scenarios() if c["id"] == "vertical_same_column")
+    case["storeBatchFlag"] = flag
+    for row in case["inventory"] + case["orders"]:
+        row.update(warehouse_code="WH01", project_name="老窖城配项目")
+    runtime = InboundCoptRuntime()
+    monkeypatch.setattr(planning_service, "solve_copt", lambda *args: runtime.submit_outbound(*args).result())
+    try:
+        result = warehouse_service.plan("picking_path", case, settings=dict(picking_path=config))
+    finally:
+        runtime.close()
+    assert result["status"] == "feasible", result
+    assert result["model_variant"] == expected
+    assert result["solver_stages"]
+    assert all((s["capacity_cuts"] > 0) == (expected == "capacity_cuts") for s in result["solver_stages"])
+    assert all(not s.get("used_baseline") for s in result["solver_stages"])
+    assert result["copt_runtime"]["environment_created"] == 1
+    assert warehouse_service.read_run(result["run_id"]) == result

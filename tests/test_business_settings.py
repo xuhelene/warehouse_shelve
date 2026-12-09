@@ -86,7 +86,8 @@ def test_save_reload(tmp_path):
     assert read_settings(path).rules == []
 
 
-def test_api_and_owner_catalog(tmp_path, monkeypatch):
+@pytest.mark.parametrize('method', ['PUT', 'POST'])
+def test_api_and_owner_catalog(tmp_path, monkeypatch, method):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from apps import business_settings_api as api
@@ -98,9 +99,9 @@ def test_api_and_owner_catalog(tmp_path, monkeypatch):
     app.dependency_overrides[get_scope] = lambda: dict(org_code="12", warehouse_code="WH", project_code="12")
     client = TestClient(app)
     assert client.get('/api/business-settings').json() == {"rules": []}
-    assert client.put('/api/business-settings', json={"rules": [rule()]}).status_code == 200
+    assert client.request(method, '/api/business-settings', json={"rules": [rule()]}).status_code == 200
     assert client.get('/api/business-settings').json()["rules"] == [rule()]
-    assert client.put('/api/business-settings', json={"rules": [rule() | {"level_end": 0}]}).status_code == 422
+    assert client.request(method, '/api/business-settings', json={"rules": [rule() | {"level_end": 0}]}).status_code == 422
     assert client.get('/api/business-settings').json()["rules"] == [rule()]
     catalog = client.get('/api/business-settings/catalog')
     assert catalog.status_code == 200

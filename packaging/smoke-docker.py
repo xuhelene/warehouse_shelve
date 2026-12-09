@@ -1,6 +1,7 @@
 """HTTP 冒烟测试；仅对测试实例运行，会创建两次规划及结果文件。"""
 import argparse
 import json
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
@@ -23,13 +24,32 @@ def main():
                  "/warehouse-preview", "/static/warehouse-preview.js", "/openapi.json"]:
         call(path)
     options = call("/api/warehouse/config-options")
-    call("/api/warehouse/config", options["selected"], method="PUT")
+    query = "?" + urlencode(dict(org_code=options["selected"]["orgCode"],
+                                 warehouse_code=options["selected"]["warehouseCode"],
+                                 project_code=options["selected"]["erpId"]))
+    for path in ("/api/settings", "/api/business-settings", "/api/sku-turnover",
+                 "/api/sku-turnover/settings", "/api/warehouse/locations/borrowing"):
+        call(path + query)
+    print("PASS settings before saving warehouse selection")
+    call("/api/warehouse/selection", options["selected"], method="POST")
     owners = call("/api/warehouse/owners")["rows"]
     owner = next(row for row in owners if row["project_name"] == options["selected"]["erpName"])
     settings = call("/api/settings")
     assert all(settings[key]["backend"] == "heuristic" for key in ("slotting", "picking_path")), "Use a fresh heuristic test instance"
     for key in ("slotting", "picking_path"):
-        call("/api/settings/" + key, {**settings[key], "threads": 2}, method="PUT")
+        call("/api/settings/" + key, {**settings[key], "threads": 2}, method="POST")
+    assert all(call("/api/settings")[key]["threads"] == 2 for key in ("slotting", "picking_path"))
+    bounds = dict(rack_start=14, rack_end=16, column_start=1, column_end=45, level_start=1, level_end=5)
+    configurations = {
+        "/api/business-settings": dict(rules=[dict(warehouse_code=owner["warehouse_code"], kind="owner", code=owner["code"], **bounds)]),
+        "/api/sku-turnover/settings": dict(enabled=False, source="history"),
+        "/api/warehouse/locations/borrowing": dict(enabled=False, ranges=[bounds]),
+    }
+    for path, values in configurations.items():
+        assert call(path, values, method="POST") == values
+        saved = call(path)
+        assert all(saved[key] == value for key, value in values.items()), path
+    print("PASS POST save and reload for algorithm, business, turnover and borrowing settings")
     for module in ("slotting", "picking-path"):
         for kind in ("inventory", "orders"):
             assert call(f"/api/{module}/inputs/{kind}/sample")["count"] > 0

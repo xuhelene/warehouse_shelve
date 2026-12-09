@@ -15,7 +15,8 @@ const assert = require('assert'), fs = require('fs'), vm = require('vm');
     document: {getElementById: get, createElement: element}, window,
     fetch: async (url, options) => {
       assert(url.endsWith('?' + project));
-      if (options?.method === 'PUT') {
+      if (options?.method) {
+        assert.equal(options.method, 'POST');
         writes++;
         if (rejectSave) return {ok: false, json: async () => ({detail: '保存被拒绝'})};
         configs[project] = JSON.parse(options.body);

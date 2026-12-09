@@ -12,7 +12,7 @@
     const response=await fetch('/whshelve/api/warehouse/runs/'+run),data=await response.json();if(!response.ok)throw new Error(data.detail||'读取失败');
     for(const row of [...(data.assignments||data.pick_summary||data.picks||[]),...(data.remaining_inventory||[])])if(!row.location_code&&row.slot_id)row.location_code=fullCode(row.slot_id);
     $('title').textContent=data.operation==='slotting'?'入库规划结果':'出库规划结果';
-    $('summary').textContent=data.message+(data.total_distance!=null?' · '+Number(data.total_distance).toFixed(2)+' 米':'');
+    $('summary').textContent=data.message+(data.status!=='failed'&&data.total_distance!=null?' · '+Number(data.total_distance).toFixed(2)+' 米':'');
     let statusLabel=({feasible:data.operation==='slotting'?'全部分配':'全部满足',partial:data.operation==='slotting'?'部分分配':'部分满足',failed:'失败'}[data.status]||data.status);
     if(data.operation==='slotting'&&data.status!=='failed'){
       const stages=data.solver_stages||[];
@@ -36,6 +36,11 @@
       return 0;
     });
     table('details-table',details,detailFields,outbound);
+    const packing=(data.packing_estimates||[]).flatMap(plan=>plan.positions.map(position=>({
+      ...position,location_code:fullCode(plan.slot_id),requires_rearrangement:plan.requires_rearrangement
+    })));
+    $('packing-card').hidden=!packing.length;
+    table('packing-table',packing,[['location_code','货位'],['layer','堆码层（自下而上）'],['side','左右位置（面向通道）'],['sku_id','SKU'],['boxes','预计箱数'],['requires_rearrangement','需同托整理']],true);
     table('inventory-table',data.remaining_inventory||[],[...fields.slice(0,10),['project_name','项目']]);
     const missing=outbound?(data.shortages||[]):(data.unassigned||[]);
     $('shortages-card').hidden=!missing.length;

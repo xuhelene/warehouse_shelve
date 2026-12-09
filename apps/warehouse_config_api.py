@@ -33,6 +33,7 @@ def warehouse_config_options():
 
 
 @router.put("/api/warehouse/config")
+@router.post("/api/warehouse/selection")
 def update_warehouse_config(selection: dict, offline: bool = False):
     options = offline_options() if offline else warehouse_config_options()
     for warehouse in options["warehouses"]:
