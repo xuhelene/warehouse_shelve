@@ -48,7 +48,7 @@ def test_multiple_appends_keep_batches_and_share_one_trip(env, backend):
 def test_six_skus_accept_existing_sku_and_count_batches_once(env, backend):
     env.slots = {"C15-1-1"}
     stock = [item(s, 1, "C15-1-1") for s in "ABCDEF"]
-    stock.append(item("A", 1, "C15-1-1", ts="2025-01-01"))
+    stock.append(item("A", 1, "C15-1-1", order="SO0"))  # 同批次（同入库日期）的两条库存
     result = run(env, "slotting", stock, [item("A", 1), item("A", 1, order="SO2")],
                  {("O", s): 40 for s in "ABCDEF"}, backend)
     assert result["status"] == "feasible", result["message"]
@@ -191,6 +191,55 @@ def test_selected_small_layer_limits_apply_to_all_skus(env, backend, fallback):
         assert result["status"] == "failed"
         assert not result["assignments"] and not result["packing_estimates"]
         assert not any("原托盘内整理" in w for w in result["warnings"])
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_new_mixed_groups_do_not_exceed_floor_one_slots(env, backend):
+    # 每托仅2个半层、第1层仅1个空位：只能组1个混托，其余尾板放第2层，不能整单失败。
+    env.slots = {"C15-1-1"} | {f"C15-{c}-2" for c in range(2, 8)}
+    caps = {("O", s): 40 for s in "ABCDEF"}
+    data = [dict(s, 每托最大叠放层数="1") for s in specs(caps)]
+    result = run(env, "slotting", [], [item(s, 3) for s in "ABCDEF"], caps, backend, specs=data)
+    assert result["status"] == "feasible", result["message"]
+    assert len(result["assignments"]) == 6
+    assert len(result["packing_estimates"]) == 1
+    check_positions(result, [])
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+@pytest.mark.parametrize("stock_extra,order_extra,append", [
+    (dict(ts="2026-01-01"), dict(ts="2026-01-01T15:30:00"), True),   # 批次号为空、同一入库日期
+    (dict(ts="2025-12-01"), dict(ts="2026-01-01"), False),           # 批次号为空、入库日期不同
+    (dict(batch_no="L1"), dict(batch_no="L2"), False),               # 同日但批次号不同
+    (dict(batch_no="L1", ts="2025-12-01"), dict(batch_no="L1"), True),  # 批次号相同优先于日期
+])
+def test_same_sku_different_batches_never_share_pallet(env, backend, stock_extra, order_extra, append):
+    env.slots = {"C15-1-1", "C15-2-1"}
+    caps = {("O", s): 40 for s in "AB"}
+    stock = [dict(item("A", 5, "C15-1-1", ts=stock_extra.get("ts", "2026-01-01")), batch_no=stock_extra.get("batch_no", "")),
+             item("B", 5, "C15-1-1")]
+    order = dict(item("A", 5, ts=order_extra.get("ts", "2026-01-01")), batch_no=order_extra.get("batch_no", ""))
+    # 占满另一个第1层货位，使追加成为唯一可行去处（若批次允许）。
+    stock.append(item("B", 40, "C15-2-1"))
+    result = run(env, "slotting", stock, [order], caps, backend)
+    if append:
+        assert result["status"] == "feasible", result["message"]
+        assert [(a["slot_id"], a["appended"]) for a in result["assignments"]] == [("C15-1-1", True)]
+    else:
+        assert result["status"] == "failed"
+        assert not result["assignments"]
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_two_new_batches_of_same_sku_not_appended_together(env, backend):
+    env.slots = {"C15-1-1", "C15-2-1"}
+    caps = {("O", s): 40 for s in "AB"}
+    stock = [item("B", 5, "C15-1-1")]
+    orders = [dict(item("A", 3), batch_no="L1"), dict(item("A", 3, order="SO2"), batch_no="L2"), item("B", 2, order="SO3")]
+    result = run(env, "slotting", stock, orders, caps, backend)
+    assert result["status"] == "feasible", result["message"]
+    appended = [a for a in result["assignments"] if a["slot_id"] == "C15-1-1"]
+    assert len({a["batch_no"] for a in appended if a["sku_id"] == "A"}) <= 1
 
 
 def test_export_contains_existing_and_new_packing_rows(env, monkeypatch):

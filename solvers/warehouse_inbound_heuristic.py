@@ -2,6 +2,7 @@
 from copy import deepcopy
 from time import monotonic
 from core.business_settings import slot_allowed
+from modules.slotting.inbound_model import mixes_batches
 from modules.slotting.inbound_packing import estimate, result_estimates
 
 
@@ -35,6 +36,8 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
     if len(groups) > len(primary_empty) or tail_required > floor_empty:
         retained = []
         required = len(groups)
+        # 新混托组只能放第1层：每新建一组占用一个第1层空位，用完后不再新建混托组。
+        floor_left = sum(layout.slots[s]["level"] == 1 for s in empty)
         for group in groups:
             if monotonic() >= deadline:
                 raise TimeoutError("入库规划达到时间上限")
@@ -50,6 +53,8 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
                     if rows[0]["owner_code"] != row["owner_code"]:
                         continue
                     if any(r.get("project_name") != row.get("project_name") for r in rows):
+                        continue
+                    if mixes_batches(rows, row):
                         continue
                     if slot in getattr(layout, "borrowed_slots", set()) and any(
                             slot_allowed(layout, row, s) for s in primary_empty):
@@ -82,8 +87,9 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
                                all(slot_allowed(layout, r, s) for r in other["details"] + group["details"])
                                for s in empty):
                         continue
-                    if not any(layout.slots[s]["level"] == 1 for s in empty):
-                        break
+                    new_mix = len({r["sku_id"] for r in other["details"]}) == 1
+                    if new_mix and floor_left == 0:
+                        continue
                     if other["target"] or not other["tail"] or other["details"][0]["owner_code"] != row["owner_code"]:
                         continue
                     if other["details"][0].get("project_name") != row.get("project_name"):
@@ -96,6 +102,7 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
                         other["details"].extend(group["details"])
                         other["boxes"] += group["boxes"]
                         other["cap"] = limit
+                        floor_left -= new_mix
                         required -= 1
                         tail_required -= 1
                         merged = True
@@ -104,7 +111,8 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
                     retained.append(group)
                 continue
             retained.append(group)
-        groups = retained
+        # 混托组只能放第1层，先于单SKU尾板选位，避免第1层被可去其他层的尾板占满。
+        groups = sorted(retained, key=lambda g: len({r["sku_id"] for r in g["details"]}) == 1)
     assignments, unassigned, warnings, legs = [], [], [], []
     for slot, rows in occupied.items():
         if len({r["sku_id"] for r in rows}) > 1 and layout.slots[slot]["level"] != 1:

@@ -64,7 +64,7 @@ def calculate(content: bytes, filename: str, end_date: date | None, *, allow_emp
     selected = movements.loc[(dates.dt.date >= start_date) & (dates.dt.date <= end_date)]
     if selected.empty and not allow_empty:
         raise ValueError("所选30天窗口没有入库或出库记录，未更新结果")
-    from apps.warehouse_data import load_specs, normalize_order
+    from apps.warehouse_data import load_specs, normalize_order, number
     # 规划时传入本次规格，使周转箱数与规划的单位换算口径一致；未传入时用默认规格。
     if specs is None:
         specs = load_specs()["rows"] if not selected.empty else []
@@ -76,12 +76,16 @@ def calculate(content: bytes, filename: str, end_date: date | None, *, allow_emp
         order = dict(sku_id=sku, warehouse_code=warehouse, owner_code=owner,
                      quantity=row["订单单位数量"], unit=row["订单单位"].strip(),
                      project_name=row.get("项目名称", ""), owner_name=row.get("货主名称", ""))
+        key = (warehouse, owner, sku)
+        # 零数量历史记录保留SKU、搬运量计0（评为低周转），不参与单位换算；规划订单仍禁止零数量。
+        if number(order["quantity"], f"第 {index + 2} 行：{sku}订单单位数量") == 0:
+            totals.setdefault(key, Decimal(0))
+            continue
         try:
             normalize_order(order, specs)
         except ValueError as error:
             raise ValueError(f"第 {index + 2} 行：{error}") from error
         qty, ratio = order["base_quantity"], order["conversion_ratio"]
-        key = (warehouse, owner, sku)
         totals[key] = totals.get(key, Decimal(0)) + qty / ratio
         if row["操作类型"].strip() == "出库":
             outbound_totals[key] = outbound_totals.get(key, Decimal(0)) + qty / ratio

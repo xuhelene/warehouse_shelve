@@ -221,7 +221,8 @@ def test_in09_shortage_without_borrowing_fails_whole_run(env, backend):
     assert result["status"] == "failed"
     assert result["assignments"] == [] and result["total_distance"] == 0
     assert result["remaining_inventory"] == []
-    assert "货位信息管理" in result["message"]
+    assert result["message"] == "入库失败：货位不足或存放条件不满足，请调整货位或借用范围后重试。"
+    assert all("货位信息管理中配置可用货位" in r["reason"] for r in result["unassigned"])
 
 
 @pytest.mark.parametrize("backend", INBOUND_BACKENDS)

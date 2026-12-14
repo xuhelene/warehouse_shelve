@@ -6,6 +6,16 @@ from core.business_settings import slot_allowed
 from modules.slotting.inbound_packing import add_constraints, estimate, result_estimates
 
 
+def batch_key(row):
+    """批次号优先；批次号为空时按入库日期（库存入库日期/订单操作时间的日期部分）区分批次。"""
+    return row.get("batch_no") or str(row.get("timestamp", ""))[:10]
+
+
+def mixes_batches(rows, row):
+    """同SKU不同批次不混放：已有同SKU库存的批次须与新货一致。"""
+    return any(r["sku_id"] == row["sku_id"] and batch_key(r) != batch_key(row) for r in rows)
+
+
 def check_deadline(deadline):
     if monotonic() >= deadline:
         raise TimeoutError("入库建模达到时间上限，未生成可行方案")
@@ -100,7 +110,8 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
                 # 已占用货位可接收尾托；允许同托整理，但不换货位。
                 if not (allow_mix and group["tail"] and info["level"] == 1 and rows
                         and all(r.get("project_name") == row.get("project_name") for r in rows)
-                        and rows[0]["owner_code"] == row["owner_code"]):
+                        and rows[0]["owner_code"] == row["owner_code"]
+                        and not mixes_batches(rows, row)):
                     continue
                 old_caps = [capacities.get((r["owner_code"], r["sku_id"])) for r in rows]
                 # 已满托、超容或容量未知的现存货位禁止追加，不通过移库腾位。
@@ -138,7 +149,7 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
         for v in variables:
             add(v <= used)
         distance_terms.append(slot_distance * used)
-        # 新组托保留不同SKU尾托合并规则；已有托盘可接收同SKU多条新批次。
+        # 新组托保留不同SKU尾托合并规则；已有托盘只可接收同SKU同批次的多条新货。
         for pos, i in enumerate(indices):
             check_deadline(deadline)
             a = groups[i]["row"]
@@ -146,7 +157,7 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
                 b = groups[j]["row"]
                 if (a.get("project_name") != b.get("project_name")
                         or a["owner_code"] != b["owner_code"]
-                        or (a["sku_id"] == b["sku_id"] and slot not in occupied)):
+                        or (a["sku_id"] == b["sku_id"] and (slot not in occupied or batch_key(a) != batch_key(b)))):
                     add(x[i, slot] + x[j, slot] <= 1)
         rows = occupied.get(slot, [])
         stock_boxes = sum((r["boxes"] for r in rows), Decimal(0))
