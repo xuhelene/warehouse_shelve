@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
@@ -15,9 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from apps.web_jobs import reconcile_stale_jobs_on_startup
-from apps.web_pages import render_home, render_job_page, render_module_page, render_result_page
-from apps.web_api import router as web_router
+from apps.web_pages import render_home
 from core.paths import default_input_path, resource_path
 from apps.settings_api import router as settings_router
 from apps.business_settings_api import router as business_settings_router
@@ -42,7 +40,6 @@ pages_router = APIRouter(prefix=URL_PREFIX)
 app.include_router(settings_router, prefix=URL_PREFIX)
 app.include_router(business_settings_router, prefix=URL_PREFIX)
 app.include_router(turnover_router, prefix=URL_PREFIX)
-app.include_router(web_router, prefix=URL_PREFIX)
 app.include_router(warehouse_router, prefix=URL_PREFIX)
 app.include_router(warehouse_config_router, prefix=URL_PREFIX)
 app.include_router(owner_catalog_router, prefix=URL_PREFIX)
@@ -50,12 +47,9 @@ app.mount(f"{URL_PREFIX}/static", StaticFiles(directory=str(resource_path("apps/
 
 
 @app.on_event("startup")
-def _cleanup_stale_jobs() -> None:
+def _start_runtimes() -> None:
     start_runtime()
     start_ortools()
-    reconciled = reconcile_stale_jobs_on_startup()
-    if reconciled > 0:
-        print(f"[startup] Marked {reconciled} interrupted job(s) as failed on restart.")
 
 
 @app.on_event("shutdown")
@@ -111,17 +105,7 @@ def module_page(module_key: str) -> HTMLResponse:
         return FileResponse(resource_path("apps/static/slotting.html"), headers={"Cache-Control": "no-cache"})
     if module_key == "picking-path":
         return FileResponse(resource_path("apps/static/picking-path.html"), headers={"Cache-Control": "no-cache"})
-    return render_module_page(module_key)
-
-
-@pages_router.get("/jobs/{job_id}", response_class=HTMLResponse)
-def job_page(job_id: str) -> HTMLResponse:
-    return render_job_page(job_id)
-
-
-@pages_router.get("/results/{job_id}", response_class=HTMLResponse)
-def result_page(job_id: str) -> HTMLResponse:
-    return render_result_page(job_id)
+    raise HTTPException(status_code=404, detail="Unknown module")
 
 
 app.include_router(pages_router)

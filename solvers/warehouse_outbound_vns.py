@@ -18,6 +18,7 @@ def search(evaluate, initial, initial_cost, deadline, tie_key, *, seed=0):
         return cache[key]
 
     def better(value, sequence, old_value, old_sequence):
+        # 首先最小化完整路线距离，误差范围内同距时用稳定排序键决定顺序。
         return value < old_value - 1e-9 or (abs(value - old_value) <= 1e-9 and tie_key(sequence) < tie_key(old_sequence))
 
     try:

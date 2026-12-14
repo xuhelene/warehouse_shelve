@@ -1,4 +1,8 @@
+import asyncio
+
+import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi import HTTPException
 from apps import warehouse_config_api as config
 from core import warehouse_config
@@ -35,3 +39,24 @@ def test_organization_and_warehouse_remain_unchanged():
     warehouse_config.save_warehouse_config({**selection,"orgName":"武汉组织","warehouseName":"武汉仓"})
     result=config.warehouse_config_options()
     assert all(r["orgName"]=="武汉组织" and r["warehouseName"]=="武汉仓" for r in result["warehouses"])
+
+
+@pytest.mark.parametrize("method,path", [("POST", "/selection"), ("PUT", "/config")])
+@pytest.mark.parametrize("query", ["", "?offline=true"])
+def test_save_routes_preserve_validation_and_persistence(method, path, query):
+    app = FastAPI()
+    app.include_router(config.router, prefix="/whshelve")
+    selection = config.warehouse_config_options()["selected"]
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            url = "/whshelve/api/warehouse" + path + query
+            response = await client.request(method, url, json=selection)
+            assert response.status_code == 200
+            assert response.json() == {**selection, "offline": True}
+            assert warehouse_config.read_warehouse_config() == selection
+            invalid = await client.request(method, url, json={**selection, "erpId": "invalid"})
+            assert invalid.status_code == 422
+            assert warehouse_config.read_warehouse_config() == selection
+
+    asyncio.run(check())

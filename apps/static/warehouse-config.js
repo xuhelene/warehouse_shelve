@@ -28,8 +28,8 @@
       String(row.warehouseCode) === $('warehouse').value && String(row.erpId) === $('erp').value);
     if (!selection) throw new Error('当前没有受支持的仓库配置');
     status.textContent = '正在保存仓库配置…';
-    const response = await fetch('/whshelve/api/warehouse/config'+(offline?'?offline=true':''), {
-      method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(selection)
+    const response = await fetch('/whshelve/api/warehouse/selection'+(offline?'?offline=true':''), {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(selection)
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || '仓库配置保存失败');
@@ -37,7 +37,9 @@
     status.textContent = offline ? '离线：货位按所选项目显示，规划以订单项目为准。' : '在线：仓库配置已保存';
     if (typeof window !== 'undefined' && window.dispatchEvent) {
       window.warehouseConfigScope = {org_code: String(selection.orgCode),
-        warehouse_code: String(selection.warehouseCode), project_code: String(selection.erpId)};
+        warehouse_code: String(selection.warehouseCode), project_code: String(selection.erpId),
+        project_codes: Object.fromEntries(warehouses.filter(row => row.orgCode === selection.orgCode &&
+          row.warehouseCode === selection.warehouseCode && row.erpId !== 'ALL').map(row => [row.erpName, String(row.erpId)]))};
       window.dispatchEvent(new CustomEvent('warehouse-config-saved', {detail: selection}));
     }
   }
@@ -47,7 +49,7 @@
   $('erp').addEventListener('change', () => save().catch(failed));
   (async () => {
     try {
-      const response = await fetch('/whshelve/api/warehouse/config-options');
+      const response = await fetch('/whshelve/api/warehouse/config-options', {cache: 'no-store'});
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || '仓库信息获取失败');
       offline = !!data.offline;

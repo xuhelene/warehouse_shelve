@@ -1,0 +1,453 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "入库货位推荐 · 业务实现流程",
+    "locale": "zh-CN",
+    "output": ".archify/workflow-inbound-slotting-20261201-094608/inbound-slotting.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "repository": {
+      "url": "https://github.com/xuhelene/warehouse_shelve.git",
+      "revision": "53f3735143db63ed50661218cba79cb648f3ba9c"
+    }
+  },
+  "lanes": [
+    {
+      "id": "intake",
+      "label": "数据与参数"
+    },
+    {
+      "id": "prepare",
+      "label": "请求校验"
+    },
+    {
+      "id": "rules",
+      "label": "业务准备"
+    },
+    {
+      "id": "choose",
+      "label": "求解调度"
+    },
+    {
+      "id": "solve",
+      "label": "求解分支"
+    },
+    {
+      "id": "output",
+      "label": "结果处理"
+    },
+    {
+      "id": "persist",
+      "label": "运行留档"
+    },
+    {
+      "id": "present",
+      "label": "展示与导出"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input",
+      "lane": "intake",
+      "col": 1,
+      "type": "frontend",
+      "label": "加载入库数据",
+      "sublabel": "组织、仓库、项目；库存＋订单＋规格",
+      "sources": [
+        {
+          "path": "apps/static/slotting.html",
+          "line": 4,
+          "end_line": 8
+        }
+      ]
+    },
+    {
+      "id": "request",
+      "lane": "intake",
+      "col": 2,
+      "type": "frontend",
+      "label": "设置参数并开始规划",
+      "sublabel": "求解器、时限、线程、间隙、层间权重",
+      "sources": [
+        {
+          "path": "apps/static/slotting.js",
+          "line": 113,
+          "end_line": 126
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 208,
+          "end_line": 221
+        }
+      ]
+    },
+    {
+      "id": "validate",
+      "lane": "prepare",
+      "col": 2,
+      "type": "backend",
+      "label": "校验与准备数据",
+      "sublabel": "限定单项目；单位换算与托容量",
+      "sources": [
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 189,
+          "end_line": 205
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 241,
+          "end_line": 260
+        },
+        {
+          "path": "apps/warehouse_data.py",
+          "line": 194,
+          "end_line": 289
+        }
+      ],
+      "explanation": "检查仓库、项目、时间、数量、规格及库存货位；订单规格缺失时提示维护 SKU 主数据。其他项目库存保留，但不参与本次求解。"
+    },
+    {
+      "id": "reject",
+      "lane": "prepare",
+      "col": 3,
+      "type": "security",
+      "label": "返回输入错误",
+      "sublabel": "修正项目或数据后重新提交",
+      "sources": [
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 93,
+          "end_line": 106
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 189,
+          "end_line": 205
+        }
+      ]
+    },
+    {
+      "id": "rules",
+      "lane": "rules",
+      "col": 2,
+      "type": "backend",
+      "label": "准备候选货位与等级",
+      "sublabel": "区域硬约束＋历史周转等级",
+      "sources": [
+        {
+          "path": "modules/slotting/planning_service.py",
+          "line": 10,
+          "end_line": 24
+        },
+        {
+          "path": "core/business_settings.py",
+          "line": 69,
+          "end_line": 100
+        }
+      ],
+      "explanation": "货主与 SKU 指定区域取交集，并排除其他对象专属区域。存在最新历史上传时重算该历史；当前配置作用域下无最新历史则等级表为空，求解时默认低等级。"
+    },
+    {
+      "id": "dispatch",
+      "lane": "choose",
+      "col": 1,
+      "type": "backend",
+      "label": "按设置选择求解后端",
+      "sublabel": "三种后端共享业务区域限制",
+      "sources": [
+        {
+          "path": "modules/slotting/planning_service.py",
+          "line": 25,
+          "end_line": 34
+        }
+      ]
+    },
+    {
+      "id": "heuristic",
+      "lane": "solve",
+      "col": 0,
+      "type": "backend",
+      "label": "启发式分配",
+      "sublabel": "尾板优先；层级偏好后就近选位",
+      "sources": [
+        {
+          "path": "solvers/warehouse_inbound_heuristic.py",
+          "line": 7,
+          "end_line": 32
+        },
+        {
+          "path": "solvers/warehouse_inbound_heuristic.py",
+          "line": 39,
+          "end_line": 103
+        }
+      ],
+      "explanation": "按托容量拆成整托和尾托。总空位或一层空位不足时考虑合法追加、同货主不同 SKU 尾托组托。单线程，不保证全局最优。"
+    },
+    {
+      "id": "copt",
+      "lane": "solve",
+      "col": 1,
+      "type": "backend",
+      "label": "COPT 优化",
+      "sublabel": "最大分配量→距离→层级偏好",
+      "sources": [
+        {
+          "path": "solvers/warehouse_inbound_runtime.py",
+          "line": 14,
+          "end_line": 15
+        },
+        {
+          "path": "solvers/warehouse_inbound_runtime.py",
+          "line": 67,
+          "end_line": 85
+        },
+        {
+          "path": "solvers/warehouse_inbound_copt.py",
+          "line": 132,
+          "end_line": 160
+        }
+      ],
+      "explanation": "专属线程、有界排队；Web 开启整托聚合、距离缓存及批量读解。先最大化分配箱数，再用可行的合并目标保持距离优先于层级偏好；合并不可用时回到三阶段。"
+    },
+    {
+      "id": "ortools",
+      "lane": "solve",
+      "col": 2,
+      "type": "backend",
+      "label": "OR-Tools 优化",
+      "sublabel": "无混托时尝试匹配，否则 SCIP",
+      "sources": [
+        {
+          "path": "solvers/warehouse_inbound_ortools_runtime.py",
+          "line": 53,
+          "end_line": 62
+        },
+        {
+          "path": "solvers/warehouse_inbound_ortools.py",
+          "line": 22,
+          "end_line": 57
+        }
+      ],
+      "explanation": "无混托需求且匹配返回方案时直接使用；否则建立 SCIP 指派模型，按分配量、距离、层级偏好分阶段优化。"
+    },
+    {
+      "id": "outcome",
+      "lane": "output",
+      "col": 1,
+      "type": "backend",
+      "label": "汇总规划结果",
+      "sublabel": "分配明细、未分配原因、距离与警告",
+      "sources": [
+        {
+          "path": "modules/slotting/inbound_model.py",
+          "line": 153,
+          "end_line": 175
+        },
+        {
+          "path": "solvers/warehouse_inbound_heuristic.py",
+          "line": 104,
+          "end_line": 123
+        },
+        {
+          "path": "modules/slotting/planning_service.py",
+          "line": 35,
+          "end_line": 43
+        }
+      ],
+      "explanation": "全部分配为 feasible；存在未分配为 partial。生成暂存区到推荐货位的搬运分段，不改变已有库存位置。业务规则开启时细化未分配原因。"
+    },
+    {
+      "id": "failed",
+      "lane": "output",
+      "col": 3,
+      "type": "security",
+      "label": "记录规划失败",
+      "sublabel": "无可行解、超时或运行异常",
+      "sources": [
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 273,
+          "end_line": 277
+        }
+      ],
+      "explanation": "服务捕获的建模、求解、超时等异常写入 failed 结果；输入入口的 HTTP 422 错误直接返回。后续阶段保留已有可行方案的情况由后端返回警告，不等同于失败。"
+    },
+    {
+      "id": "save",
+      "lane": "persist",
+      "col": 1,
+      "type": "database",
+      "label": "保存本次运行",
+      "sublabel": "results/warehouse/<run_id>/",
+      "sources": [
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 216,
+          "end_line": 226
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 278,
+          "end_line": 284
+        }
+      ],
+      "explanation": "input.json 在数据准备和求解前保存；result.json 在成功、部分分配或捕获的失败后保存。返回的是推荐方案和模拟剩余库存，未见远程库存回写。"
+    },
+    {
+      "id": "view",
+      "lane": "present",
+      "col": 1,
+      "type": "frontend",
+      "label": "查看推荐结果",
+      "sublabel": "三维目标货位、搬运分段、明细",
+      "sources": [
+        {
+          "path": "apps/static/slotting.js",
+          "line": 128,
+          "end_line": 155
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 109,
+          "end_line": 128
+        }
+      ]
+    },
+    {
+      "id": "export",
+      "lane": "present",
+      "col": 2,
+      "type": "frontend",
+      "label": "导出入库分配明细",
+      "sublabel": "独立结果页与 Excel 下载",
+      "sources": [
+        {
+          "path": "apps/static/slotting.js",
+          "line": 160,
+          "end_line": 160
+        },
+        {
+          "path": "apps/warehouse_service.py",
+          "line": 131,
+          "end_line": 163
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "input-request",
+      "to": "request",
+      "from": "input"
+    },
+    {
+      "id": "request-validate",
+      "to": "validate",
+      "from": "request"
+    },
+    {
+      "id": "validate-rules",
+      "to": "rules",
+      "from": "validate"
+    },
+    {
+      "id": "rules-dispatch",
+      "to": "dispatch",
+      "from": "rules"
+    },
+    {
+      "id": "validate-reject",
+      "to": "reject",
+      "from": "validate",
+      "label": "校验不通过",
+      "role": "error"
+    },
+    {
+      "id": "dispatch-heuristic",
+      "to": "heuristic",
+      "from": "dispatch",
+      "label": "启发式",
+      "role": "branch"
+    },
+    {
+      "id": "heuristic-outcome",
+      "to": "outcome",
+      "from": "heuristic"
+    },
+    {
+      "id": "dispatch-copt",
+      "to": "copt",
+      "from": "dispatch",
+      "label": "COPT",
+      "role": "branch"
+    },
+    {
+      "id": "copt-outcome",
+      "to": "outcome",
+      "from": "copt"
+    },
+    {
+      "id": "dispatch-ortools",
+      "to": "ortools",
+      "from": "dispatch",
+      "label": "OR-Tools",
+      "role": "branch"
+    },
+    {
+      "id": "ortools-outcome",
+      "to": "outcome",
+      "from": "ortools"
+    },
+    {
+      "id": "dispatch-failed",
+      "to": "failed",
+      "from": "dispatch",
+      "label": "捕获执行异常",
+      "role": "error"
+    },
+    {
+      "id": "outcome-save",
+      "to": "save",
+      "from": "outcome"
+    },
+    {
+      "id": "failed-save",
+      "to": "save",
+      "from": "failed"
+    },
+    {
+      "id": "save-view",
+      "to": "view",
+      "from": "save"
+    },
+    {
+      "id": "view-export",
+      "to": "export",
+      "from": "view"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "货位分配约束",
+      "items": [
+        "不移动已有库存；整托不放第1层，混托仅第1层。",
+        "仅在总空位或第1层空位不足时允许合法混托；同货主、容量受限。",
+        "偏好：尾托第1层；高周转第2层，中周转第2—4层，低周转第5层。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "实现范围",
+      "items": [
+        "图示当前立体库 Web 入库规划流程；本次所有入库订单统一规划。",
+        "当前走文件快照；远程库存与 SKU GET 仍为未联调接口。",
+        "input.json 提前保存；result.json 保存推荐或失败信息，不代表已执行入库。"
+      ]
+    }
+  ]
+}

@@ -19,6 +19,7 @@ def get_settings(scope: dict = Depends(get_scope)):
 
 
 @router.put("/{module}")
+@router.post("/{module}")
 def update_settings(module: str, values: PickingSettings | SolverSettings, scope: dict = Depends(get_scope)):
     if module not in {"slotting", "picking_path"}:
         raise HTTPException(404, "未知算法模块")

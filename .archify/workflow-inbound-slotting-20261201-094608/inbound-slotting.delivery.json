@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "6f33e7cf-0696-4ba0-a345-f031bfc1b3d9",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\Users\\xuhel\\PycharmProjects\\warehouse_shelve\\.archify\\workflow-inbound-slotting-20261201-094608\\candidate.json",
+  "output": "C:\\Users\\xuhel\\PycharmProjects\\warehouse_shelve\\.archify\\workflow-inbound-slotting-20261201-094608\\inbound-slotting.html",
+  "specification": {
+    "sha256": "c2af9341118bdd8e0b1761c21e8466c7b0f78cbfa12359141e15fda40d5219cd",
+    "bytes": 12180
+  },
+  "artifact": {
+    "sha256": "caeac736f753114fdc3079b5c48d4b6c5ac17224c1776f61a9976caf8df68f93",
+    "bytes": 957844
+  }
+}

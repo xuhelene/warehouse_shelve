@@ -1,5 +1,6 @@
 """用独立 MIP 引擎验证出库分托和路径模型，无需 COPT 许可。"""
 from decimal import Decimal
+from math import ulp
 from types import SimpleNamespace
 
 from ortools.linear_solver import pywraplp
@@ -42,3 +43,72 @@ def test_repartitions_trips_to_reduce_complete_distance(monkeypatch, solver, str
     assert [trip["loaded_boxes"] for trip in result["trips"]] == [10, 10]
     assert sorted(row["sku_id"] for row in result["picks"]) == list("ABCD")
     assert all(row["available_base"] == 0 for row in result["remaining_inventory"])
+
+
+@pytest.mark.parametrize("flag, override, expected", [
+    (1, None, "minimum_capacity"), (0, None, "baseline"), (1, "baseline", "baseline"),
+    (1, "capacity_cuts", "capacity_cuts"),
+])
+def test_production_plan_uses_and_saves_capacity_cut_default(tmp_path, monkeypatch, flag, override, expected):
+    from apps import warehouse_service
+    from modules.picking_path import planning_service
+    from solvers import warehouse_inbound_copt
+    from solvers.warehouse_inbound_runtime import InboundCoptRuntime
+    from tests.test_outbound_whole_units import stub_copt
+    from tools.generate_outbound_test_data import scenarios
+
+    stub_copt(monkeypatch)
+    monkeypatch.setattr(warehouse_inbound_copt, "create_env", backend.create_env)
+    monkeypatch.setattr(warehouse_service, "runtime_path", lambda name: tmp_path / name)
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
+    config = dict(backend="copt", time_limit_s=10, threads=1)
+    if override is not None:
+        config["outbound_model_variant"] = override
+    case = next(c for c in scenarios() if c["id"] == "vertical_same_column")
+    case["storeBatchFlag"] = flag
+    for row in case["inventory"] + case["orders"]:
+        row.update(warehouse_code="WH01", project_name="老窖城配项目")
+    runtime = InboundCoptRuntime()
+    monkeypatch.setattr(planning_service, "solve_copt", lambda *args: runtime.submit_outbound(*args).result())
+    try:
+        result = warehouse_service.plan("picking_path", case, settings=dict(picking_path=config))
+    finally:
+        runtime.close()
+    assert result["status"] == "feasible", result
+    assert result["model_variant"] == expected
+    assert result["solver_stages"]
+    assert all((s["capacity_cuts"] > 0) == (expected != "baseline") for s in result["solver_stages"])
+    assert all(not s.get("used_baseline") for s in result["solver_stages"])
+    assert result["copt_runtime"]["environment_created"] == 1
+    assert warehouse_service.read_run(result["run_id"]) == result
+
+
+@pytest.mark.parametrize("scale", [1e-6, 1, 1e6])
+@pytest.mark.parametrize("extra_ulps, fallback", [(1, False), (64, True)])
+def test_distance_guard_ignores_roundoff_but_rejects_worse_routes(monkeypatch, scale, extra_ulps, fallback):
+    from tests.test_outbound_whole_units import stub_copt
+
+    stub_copt(monkeypatch)
+    positions = dict(STAGING=0, A=10 * scale, B=11 * scale)
+    layout = SimpleNamespace(slots={s: {"level": 1} for s in "AB"},
+                             leg=lambda a, b: dict(start=a, end=b, distance=abs(positions[a] - positions[b])))
+    stock = [dict(slot_id=s, sku_id=s, owner_code="O", base_unit="箱", timestamp=0,
+                  base_quantity=Decimal(5), available_base=Decimal(5), conversion_ratio=Decimal(1)) for s in "AB"]
+    orders = [dict(row, order_no="SO") for row in stock]
+    original_route = backend._route
+
+    def roundoff(*args, **kwargs):
+        route = original_route(*args, **kwargs)
+        route["distance"] += extra_ulps * ulp(route["distance"])
+        return route
+
+    monkeypatch.setattr(backend, "_route", roundoff)
+    result = backend.solve(stock, orders, {("O", s): Decimal(10) for s in "AB"}, layout, 1,
+                           dict(time_limit_s=10, threads=1))
+    stage = result["solver_stages"][0]
+    assert stage.get("used_baseline", False) == fallback
+    assert stage.get("used_incumbent", False) != fallback
+    assert (stage["distance_delta"] > stage["distance_tolerance"]) == fallback
+    if fallback:
+        assert stage["reason"] == "distance_worse_than_baseline"
+    assert sum(row["base_quantity"] for row in result["picks"]) == 10

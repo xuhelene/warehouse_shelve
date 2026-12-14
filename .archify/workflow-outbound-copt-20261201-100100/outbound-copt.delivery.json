@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "88d2273f-ad4f-444b-9490-6f9420b92b28",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\Users\\xuhel\\PycharmProjects\\warehouse_shelve\\.archify\\workflow-outbound-copt-20261201-100100\\candidate.json",
+  "output": "C:\\Users\\xuhel\\PycharmProjects\\warehouse_shelve\\.archify\\workflow-outbound-copt-20261201-100100\\outbound-copt.html",
+  "specification": {
+    "sha256": "2d4955d070580e1ab485818e538ba0707791283bc582f68927dd383dda8a6779",
+    "bytes": 13961
+  },
+  "artifact": {
+    "sha256": "d441a2929d38b3f70f23336c1b65d4ff33863a7434e91575cf186713a8f10c23",
+    "bytes": 961995
+  }
+}

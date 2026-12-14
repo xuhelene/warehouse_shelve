@@ -13,6 +13,18 @@ from core.warehouse_layout import WarehouseLayout
 OLD, NEW = "老窖城配项目", "泸州荆楚项目"
 
 
+@pytest.fixture(autouse=True)
+def synthetic_owner(monkeypatch):
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name="O", aliases=[]))
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(tmp_path, monkeypatch):
+    from core import settings_scope
+    monkeypatch.setattr(settings_scope, "runtime_path", lambda relative: tmp_path / relative)
+    monkeypatch.setattr(settings_scope, "migrate_legacy", lambda: None)
+
+
 def item(project=OLD, slot="C15-1-1", qty="10"):
     return dict(project_name=project, project_code="ZWLWH-XM009" if project==OLD else "",
         sku_id="A", name="A", owner_code="O", warehouse_code="WH01", order_no="SO",
@@ -24,7 +36,8 @@ def item(project=OLD, slot="C15-1-1", qty="10"):
 def request(project=OLD):
     return dict(settings_scope=dict(org_code="12", warehouse_code="WH01", project_code="ALL"),
         inventory=[item(OLD), item(NEW, "C16-1-1", "30")], orders=[item(project, qty="15")],
-        specs=[dict(编码="A", 货品名称="A", 托含量="40")])
+        specs=[dict(编码="A", 货品名称="A", 托含量="40", 主单位="瓶",
+                    转换前单位1="瓶", 转换比="1", 转换后单位1="箱")])
 
 
 @pytest.fixture
@@ -51,9 +64,10 @@ def test_upload_retains_project_and_rejects_missing_project():
         load_input("orders", frame.to_csv(index=False).encode(), "orders.csv")
 
 
-def test_inventory_must_match_location_project():
-    with pytest.raises(ValueError, match="归属不一致"):
-        validate_projects([item(OLD,"C16-1-1")],[item()],WarehouseLayout())
+def test_borrowed_inventory_keeps_original_project():
+    stock = [item(OLD, "C16-1-1")]
+    validate_projects(stock, [item()], WarehouseLayout())
+    assert stock[0]["project_name"] == OLD
 
 
 @pytest.mark.parametrize("project,fulfilled,shortage", [(OLD,"10","5"),(NEW,"15","0")])
@@ -109,11 +123,12 @@ def test_catalog_rejects_duplicates_and_invalid_rows():
 
 def test_turnover_filters_same_owner_sku_by_project(monkeypatch):
     from core import sku_turnover
-    content = ('操作类型,操作时间,仓库编码,货主编码,货品编码,主单位数量,转换率,项目名称\n'
-               '入库,2026-11-01,WH01,O,A,40,1,老窖城配项目\n'
-               '出库,2026-11-01,WH01,O,A,90,1,泸州荆楚项目\n').encode()
+    content = ('操作类型,操作时间,仓库编码,货主编码,货品编码,订单单位数量,订单单位,项目名称\n'
+               '入库,2026-11-01,WH01,O,A,40,箱,老窖城配项目\n'
+               '出库,2026-11-01,WH01,O,A,90,箱,泸州荆楚项目\n').encode()
     monkeypatch.setattr(sku_turnover,"current_scope",lambda:dict(warehouse_code="WH01",project_code="12"))
-    result = sku_turnover.calculate(content,"orders.csv",date(2026,11,1))
+    specs = [dict(编码="A", 主单位="瓶", 转换前单位1="瓶", 转换比="1", 转换后单位1="箱")]
+    result = sku_turnover.calculate(content,"orders.csv",date(2026,11,1),specs=specs)
     assert result["rows"][0]["movement_boxes"]=="40"
     assert result["outbound_rows"]==0
 
@@ -147,7 +162,7 @@ def test_real_inbound_solver_stays_with_project(tmp_path,monkeypatch,backend,pro
     monkeypatch.setattr(catalog,"read_catalog",lambda:dict(rows=rows))
     payload=request(project)
     payload["inventory"]=[]
-    payload["orders"][0]["base_quantity"]="40"
+    payload["orders"][0].update(base_quantity="40",quantity="40")
     result=service.plan("slotting",payload,output_root=tmp_path,settings=document)
     if backend=="copt" and "LICENSE" in result.get("message", ""):
         pytest.skip("本机COPT许可证不可用，候选隔离另有入口测试覆盖")

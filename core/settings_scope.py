@@ -45,7 +45,10 @@ def migrate_legacy():
     with _lock:
         if marker.exists():
             return
-        owner = selection_scope(read_warehouse_config())
+        selection = read_warehouse_config()
+        if not selection:  # 尚未保存全局配置时，暂缓迁移，允许设置页按显式组合读取。
+            return
+        owner = selection_scope(selection)
         for relative in ("config/algorithm_config.json", "config/business_config.json", "results/sku_turnover"):
             source = runtime_path(relative)
             target = runtime_path(scope_relative(relative, owner))

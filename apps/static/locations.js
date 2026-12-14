@@ -1,9 +1,12 @@
 (() => {
   const prefix = document.currentScript?.dataset.prefix || '';
   const $ = id => document.getElementById(prefix + id);
+  const context = globalThis.window?.settingsContext;
   let rows = [];
   function render() {
-    const visible = rows.filter(row => !$('project').value || !row.project_name || row.project_name === $('project').value);
+    const project = context ? context.projectName : $('project').value;
+    const visible = rows.filter(row => (!context || row.warehouse_code === context.scope?.warehouse_code)
+      && (!project || !row.project_name || row.project_name === project));
     $('rows').replaceChildren(...visible.map(row => {
       const tr = document.createElement('tr');
       for (const key of ['warehouse_code', 'location_code', 'project_name', 'project_code', 'location_type', 'outbound_rule']) {
@@ -17,7 +20,7 @@
   }
   function loaded(data) {
     rows = [...data.rows,...(data.special_locations||[])];
-    $('project').replaceChildren(new Option('全部', ''), ...[...new Set(rows.map(r => r.project_name).filter(Boolean))].map(p => new Option(p, p)));
+    if (!context) $('project').replaceChildren(new Option('全部', ''), ...[...new Set(rows.map(r => r.project_name).filter(Boolean))].map(p => new Option(p, p)));
     render();
   }
   async function request(options) {
@@ -25,16 +28,18 @@
     if (!response.ok) throw Error(data.detail || '货位数据读取失败');
     loaded(data);
   }
-  $('project').onchange = render;
+  if (context) window.addEventListener('settings-scope-changed', render);
+  else $('project').onchange = render;
   $('file').onchange = async () => {
     const file = $('file').files[0]; if (!file) return;
     $('file').disabled = true;
     try {
       const body = new FormData(); body.append('file', file);
       await request({method: 'POST', body});
+      window.dispatchEvent(new Event('locations-catalog-changed'));
       $('status').textContent += ' · 已保存，请刷新推荐页面以加载新货位信息';
     } catch (error) { $('status').textContent = error.message; }
     finally { $('file').disabled = false; $('file').value = ''; }
   };
-  request().catch(error => { $('status').textContent = error.message; });
+  (context ? context.ready.then(() => request()) : request()).catch(error => { $('status').textContent = error.message; });
 })();

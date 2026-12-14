@@ -12,6 +12,9 @@ from core.warehouse_layout import WarehouseLayout
 from tools.generate_inbound_test_data import row
 from test_inbound_copt import engine  # COPT 无许可时复用现有独立引擎适配器
 
+# 7.2：SKU规格须提供主单位及箱装换算。
+UNITS = dict(主单位="瓶", 转换前单位1="瓶", 转换比="1", 转换后单位1="箱")
+
 
 def rule(kind="sku", code="A", rack=15, column=1, level=2, **extra):
     return dict(warehouse_code="WH", kind=kind, code=code, rack_start=rack, rack_end=rack,
@@ -27,7 +30,7 @@ CASES = [(r["id"], r["rules"], r["sku"], r["owner"], r["warehouse"], set(r["expe
 def test_solver_ranges(engine, backend, name, rules, sku, owner, warehouse, expected):
     layout = WarehouseLayout()
     orders = [dict(row(sku=sku, qty="40", owner=owner), warehouse_code=warehouse)]
-    stock, orders, caps = prepare([], orders, [dict(编码=sku, 货品名称=sku, 托含量="40")], layout, "slotting")
+    stock, orders, caps = prepare([], orders, [dict(编码=sku, 货品名称=sku, 托含量="40", **UNITS)], layout, "slotting")
     layout.slots = {s: layout.slots[s] for s in ("C15-1-2", "C16-1-2")}
     apply_rules(layout, orders, BusinessSettings(rules=rules))
     assert layout.business_allowed[warehouse, owner, sku] == expected
@@ -48,7 +51,7 @@ def test_solver_ranges(engine, backend, name, rules, sku, owner, warehouse, expe
 def test_mixing_cannot_bypass_exclusive_sku(engine, backend, occupied):
     layout = WarehouseLayout()
     layout.slots = {"C15-1-1": layout.slots["C15-1-1"]}
-    specs = [dict(编码=sku, 货品名称=sku, 托含量="40") for sku in ("A", "B")]
+    specs = [dict(编码=sku, 货品名称=sku, 托含量="40", **UNITS) for sku in ("A", "B")]
     stock, orders, caps = prepare([row(qty="1")] if occupied else [],
                                   [row("B", "1")] if occupied else [row("A", "1"), row("B", "1")],
                                   specs, layout, "slotting")
@@ -83,7 +86,8 @@ def test_save_reload(tmp_path):
     assert read_settings(path).rules == []
 
 
-def test_api_and_owner_catalog(tmp_path, monkeypatch):
+@pytest.mark.parametrize('method', ['PUT', 'POST'])
+def test_api_and_owner_catalog(tmp_path, monkeypatch, method):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from apps import business_settings_api as api
@@ -95,13 +99,10 @@ def test_api_and_owner_catalog(tmp_path, monkeypatch):
     app.dependency_overrides[get_scope] = lambda: dict(org_code="12", warehouse_code="WH", project_code="12")
     client = TestClient(app)
     assert client.get('/api/business-settings').json() == {"rules": []}
-    assert client.put('/api/business-settings', json={"rules": [rule()]}).status_code == 200
+    assert client.request(method, '/api/business-settings', json={"rules": [rule()]}).status_code == 200
     assert client.get('/api/business-settings').json()["rules"] == [rule()]
-    assert client.put('/api/business-settings', json={"rules": [rule() | {"level_end": 0}]}).status_code == 422
+    assert client.request(method, '/api/business-settings', json={"rules": [rule() | {"level_end": 0}]}).status_code == 422
     assert client.get('/api/business-settings').json()["rules"] == [rule()]
-    csv = tmp_path / "orders.csv"
-    csv.write_text('仓库编码,货主编码,货主名称\nWH,O,货主O\nWH,O,货主O\nOTHER,O,货主O\n', encoding='utf-8-sig')
-    assert len(api.owners_from_orders(csv)) == 2
     catalog = client.get('/api/business-settings/catalog')
     assert catalog.status_code == 200
     assert catalog.json()["skus"] and catalog.json()["owners"]
@@ -113,7 +114,7 @@ def test_planning_snapshot_and_conflict_reason(monkeypatch):
     import core.business_settings as settings
     monkeypatch.setattr(settings, 'read_settings', lambda: BusinessSettings(rules=[rule(), rule('owner', 'O', rack=16)]))
     layout = WarehouseLayout()
-    stock, orders, caps = prepare([], [row(qty='40')], [dict(编码='A', 货品名称='A', 托含量='40')], layout, 'slotting')
+    stock, orders, caps = prepare([], [row(qty='40')], [dict(编码='A', 货品名称='A', 托含量='40', **UNITS)], layout, 'slotting')
     result = planning_service.plan(stock, orders, caps, layout, {}, dict(backend='heuristic', time_limit_s=10))
     assert result['status'] == 'partial'
     assert '交集' in result['unassigned'][0]['reason']

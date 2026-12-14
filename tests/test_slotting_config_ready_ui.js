@@ -3,7 +3,7 @@ const fs = require('fs');
 const vm = require('vm');
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
-async function check(offline = false, shortage = false, selectedProject = '12', mixed = false) {
+async function check(offline = false, shortage = false, selectedProject = '12', mixed = false, batch = false, failed = false, distance = null) {
   const elements = new Map(), listeners = {}, requests = [];
   const get = id => {
     if (!elements.has(id)) elements.set(id, {
@@ -17,12 +17,16 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
     return elements.get(id);
   };
   const samples = ['inventory', 'orders'].map(kind => ({dataset: {sample: kind}}));
+  if(batch){
+    assert(/<input\b[^>]*id="batch"[^>]*\bchecked\b/.test(fs.readFileSync('apps/static/picking-path.html','utf8')));
+    get('batch').checked=true;
+  }
   const window = {
     addEventListener(event, fn) { (listeners[event] ||= []).push(fn); },
     dispatchEvent(event) { for (const fn of listeners[event.type] || []) fn(event); },
   };
   const selection = {orgCode: '12', orgName: '武汉', warehouseCode: 'WH01',
-    warehouseName: '武汉仓', erpId: selectedProject, erpName: '武汉项目', warehouseId: null};
+    warehouseName: '武汉仓', erpId: selectedProject, erpName: selectedProject === 'ALL' ? '全部' : '老窖城配项目', warehouseId: null};
   let resolveOptions, resolveSave;
   const context = vm.createContext({
     window, URLSearchParams, alert() {},
@@ -35,14 +39,14 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
     CustomEvent: function(type, options = {}) { this.type = type; this.detail = options.detail; },
     fetch: async (url, request) => {
       if (url.endsWith('/config-options')) return new Promise(resolve => { resolveOptions = resolve; });
-      if (url.includes('/warehouse/config') && request) return new Promise(resolve => { resolveSave = resolve; });
+      if (url.includes('/warehouse/selection') && request) return new Promise(resolve => { resolveSave = resolve; });
       if (url.includes('/settings')) return {ok: true, json: async () => ({slotting: {backend: 'heuristic'}})};
       if (url.includes('/inputs/')) return {ok: true, json: async () => ({
         filename: 'test.csv', count: mixed?2:1, rows: mixed?[{warehouse_code:'WH01',project_name:'老窖城配项目'},{warehouse_code:'WH01',project_name:'泸州荆楚项目'}]:[{warehouse_code: 'WH01',project_name:'老窖城配项目'}], warnings: [],
       })};
       if (url.endsWith('/plan')) {
         requests.push(JSON.parse(request.body));
-        return {ok: true, json: async () => ({status: shortage ? 'partial' : 'feasible', assignments: [], message: '完成', total_distance: shortage ? 76.1 : null,
+        return {ok: true, json: async () => ({status: failed ? 'failed' : shortage ? 'partial' : 'feasible', assignments: [], message: failed ? '入库失败：货位不足' : '完成', total_distance: failed ? 0 : shortage ? 76.1 : distance,
           shortages: shortage ? [{order_no: 'SO-1', owner_code: 'KH-861', sku_code: '40016744', sku_name: '商品', requested_quantity: '24', fulfilled_quantity: '0', shortage_quantity: '24', unit: '瓶'}] : []})};
       }
       throw Error(url);
@@ -52,7 +56,7 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
   vm.runInContext(fs.readFileSync('apps/static/slotting.js', 'utf8'), context);
   for (const sample of samples) await sample.onclick();
   assert.equal(get('plan').disabled, true, '配置仍显示加载中时，即使文件已加载也不能规划');
-  resolveOptions({ok: true, json: async () => ({warehouses: [selection], supportedOrgCodes: ['12'], offline})});
+  resolveOptions({ok: true, json: async () => ({warehouses: [selection, {...selection, erpId: '12', erpName: '老窖城配项目'}], supportedOrgCodes: ['12'], offline})});
   await settle();
   assert.equal(get('warehouse').value, 'WH01');
   assert.equal(get('plan').disabled, true, '候选项已加载但配置尚未保存时不能规划');
@@ -68,6 +72,16 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
   }
   assert.equal(requests[0].orders.length,1,'选择具体项目时只提交该项目订单');
   assert.equal(requests[0].orders[0].project_name,'老窖城配项目');
+  assert.equal(requests[0].storeBatchFlag,batch?1:0);
+  if(failed)assert.equal(get('message').textContent,'入库失败：货位不足','失败方案不显示无意义的零距离');
+  else if(distance===0)assert.equal(get('message').textContent,'完成 · 0.00 米','成功方案保留有效的零距离');
+  if(batch){
+    get('batch').checked=false;
+    get('batch').onchange();
+    await get('plan').onclick();
+    assert.equal(requests[1].storeBatchFlag,0);
+    assert.deepEqual(requests[1].orders,requests[0].orders,'切换按单/波次不改变订单');
+  }
   if (shortage) {
     assert.equal(get('message').textContent, '存在缺货，缺货详细信息请查看结果页面\n已输出可满足部分 · 76.10 米');
     assert.equal(elements.has('shortage-summary'), false, '规划页不再创建缺货清单');
@@ -82,4 +96,4 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
   assert.equal(window.warehouseConfigScope, null);
   console.log('Slotting configuration readiness checks passed');
 }
-(async () => { await check(); await check(true); await check(false, true); await check(false,false,'ALL'); await check(false,false,'ALL',true); await check(false,false,'12',true); })().catch(error => { console.error(error); process.exitCode = 1; });
+(async () => { await check(); await check(true); await check(false, true); await check(false,false,'ALL'); await check(false,false,'ALL',true); await check(false,false,'12',true); await check(false,false,'12',false,true); await check(false,false,'12',false,false,true); await check(false,false,'12',false,false,false,0); })().catch(error => { console.error(error); process.exitCode = 1; });

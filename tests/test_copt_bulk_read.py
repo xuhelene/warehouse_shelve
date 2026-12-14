@@ -19,9 +19,10 @@ def test_bulk_equivalent_for_all_business_cases(engine, case):
         [s["objective"] for s in bulk["solver_stages"]], abs=1e-7)
     assert scalar["model_stats"] == bulk["model_stats"]
     variables = bulk["model_stats"]["assignment_variables"]
-    assert bulk["solution_read"]["variable_read_calls"] == (3 if variables else 0)
-    assert bulk["solution_read"]["variable_values_read"] == 3 * variables
-    assert scalar["solution_read"]["variable_read_calls"] == 3 * variables
+    stages = len(bulk["solver_stages"])  # 含不足一箱尾板时多一个 subbox 阶段（5.4）
+    assert bulk["solution_read"]["variable_read_calls"] == (stages if variables else 0)
+    assert bulk["solution_read"]["variable_values_read"] == stages * variables
+    assert scalar["solution_read"]["variable_read_calls"] == stages * variables
     assert bulk["timings"]["variable_read_s"] <= bulk["timings"]["result_read_s"]
 
 

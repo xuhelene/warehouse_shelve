@@ -9,7 +9,15 @@
 - 拣货路径推荐：立体库页面支持启发式、COPT 和 OR-Tools，旧版通道网络入口支持启发式和 OR-Tools。在算法设置中为拣货路径选择 COPT 或 OR-Tools 后，系统先按尾板优先和 FIFO 选货，再联合优化已拆分拣货明细的分托和托内访问顺序。结果保存在 `results/warehouse/`，包含完整路线和各任务求解状态。
 - 三维货架预览：展示立体库布局。
 
+## 一键测试 COPT 入库性能
+
+Linux 执行 `sh tools/run_inbound_copt_benchmark.sh`，默认使用当前优化参数，对内置入库场景及武汉联众每日数据分别测试借位开/关两组，每例 10 秒、8 线程、3 轮，并统计 5 秒目标达标情况。结果保存在 `results/testing/`，部署要求、参数和计时口径见 [COPT 入库性能一键测试](doc/COPT入库性能一键测试.md)。
+
 ## 命令行测试立体库拣货路径
+
+全量 COPT 出库性能测试执行 `sh tools/run_outbound_copt_benchmark.sh`：默认覆盖 383 个出库场景及武汉联众每日数据，分别统计按单/按波次，10 秒、8 线程、3 轮并观察 5 秒目标。操作、数据预检问题及指标口径见 [COPT 出库性能一键测试](doc/COPT出库性能一键测试.md)。
+
+COPT 波次模型已增加有效容量约束。仅比较同一波次方式的新旧模型，使用 `--suite daily --mode wave --model-variant both`；更新包、六日回归命令和新增耗时指标见 [COPT 波次模型强化与服务器复测](doc/COPT波次模型强化与服务器复测.md)。
 
 安装 `requirements.txt` 中的依赖并配置有效的 COPT 许可后，从项目根目录执行以下命令。默认使用 COPT 跑四个内置场景，覆盖跨层路线、多趟卸货、波次货主隔离和缺货。
 
@@ -68,8 +76,4 @@ python apps/web_portal.py --host 127.0.0.1 --port 8010
 输出 `results/turnover_analysis/analysis.md`、`summary.csv`、`details.csv` 和 `report.json`，比较仅出库与入库+出库箱数、原三等分、条目比例及累计贡献阈值；属于候选分析，不替换正式分类算法。
 
 
-拣货默认订单为 data/picking_path/orders_wave.csv。
-默认库存为 results/slotting_solution.csv；首次使用需上传库存文件，或上传货位推荐生成的结果。
-Web 求解结果保存在 results/web_jobs/<任务编号>/outputs/ 下。
-
-命令行入口：apps/run_slotting.py、apps/run_picking_path.py。
+Web 求解结果保存在 results/warehouse/<任务编号>/ 下（input.json、result.json）。

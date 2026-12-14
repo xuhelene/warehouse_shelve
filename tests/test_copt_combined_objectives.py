@@ -23,10 +23,12 @@ def test_combined_matches_three_business_objectives(engine, case):
         [s["objective"] for s in before["solver_stages"]], abs=1e-7)
     if after["model_stats"]["assignment_variables"]:
         strategy = after["objective_strategy"]
-        assert strategy["actual"] == "combined" and strategy["solve_calls"] == 2
-        assert after["solution_read"]["variable_read_calls"] == 2
+        # 含不足一箱尾板时 subbox 阶段单独求解（5.4），排在合并目标之前。
+        fixed = 1 + any(s["name"] == "subbox" for s in after["solver_stages"])
+        assert strategy["actual"] == "combined" and strategy["solve_calls"] == fixed + 1
+        assert after["solution_read"]["variable_read_calls"] == fixed + 1
         assert strategy["combined_stage"]["proven_optimal"]
-        assert all(s["derived_from"] == "combined" for s in after["solver_stages"][1:])
+        assert all(s["derived_from"] == "combined" for s in after["solver_stages"][fixed:])
 
 
 @pytest.mark.parametrize("weight", [0, 0.01, 0.5, 3])
@@ -43,6 +45,7 @@ def test_fractional_boxes_not_rounded(engine):
     case = scenarios()[0]
     case.update(orders=[{**row(qty=1), "conversion_ratio": "6", "quantity": "0.167"}],
                 slots=["C15-1-1", "C15-1-3"], grades=[])
+    case["specs"] = [{**spec, "转换比": "6"} for spec in case["specs"]]
     a, b = (run(case, backend, True, "bulk", mode) for mode in ("sequential", "combined"))
     assert a["assignments"][0]["base_quantity"] == b["assignments"][0]["base_quantity"] == 1
 
@@ -51,12 +54,12 @@ def test_exact_distance_unit_and_dominance_bound():
     layout = WarehouseLayout(0.5)
     slots = ["C15-1-2", "C15-1-5", "C14-45-3"]
     costs, meta = integer_distance_costs(layout, slots, 5, float("inf"))
-    assert meta["preference_weight"] == 6
+    assert meta["preference_weight"] == max(costs.values()) * 5 + 1
     unit = Fraction(meta["distance_unit"])
     for slot, cost in costs.items():
         assert float(cost * unit) == pytest.approx(layout.leg("STAGING", slot)["distance"])
-    # 距离成本差1单位，也严格胜过最多5个偏好改善。
-    assert 10 * 6 + 5 < 11 * 6
+    # 少一次偏好违背，严格胜过全部5托的距离改善。
+    assert max(costs.values()) * 5 < meta["preference_weight"]
 
 
 def test_unsafe_scaling_falls_back_to_original_model(engine):

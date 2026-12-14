@@ -13,15 +13,20 @@ from core import business_settings, sku_turnover
 
 
 CURRENT = dict(org_code="12", warehouse_code="WH01", project_code="12")
-HISTORY = ('操作类型,操作时间,仓库编码,货主编码,货品编码,主单位数量,转换率,项目名称\n'
-           '入库,2026-11-01,WH01,O,A,40,1,老窖城配项目\n'
-           '出库,2026-11-01,WH02,O,B,20,1,老窖城配项目\n').encode('utf-8-sig')
+# 转换率为1，主单位与订单单位两种统计口径结果相同；本文件只验证配置组合隔离。
+HISTORY = ('操作类型,操作时间,仓库编码,货主编码,货品编码,主单位数量,转换率,订单单位数量,订单单位,项目名称\n'
+           '入库,2026-11-01,WH01,O,A,40,1,40,箱,老窖城配项目\n'
+           '出库,2026-11-01,WH02,O,B,20,1,20,箱,老窖城配项目\n').encode('utf-8-sig')
+SPECS = [dict(编码=sku, 货品名称=sku, 托含量='40', 主单位='瓶', 转换前单位1='瓶', 转换比='1', 转换后单位1='箱')
+         for sku in ('A', 'B')]
 
 
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(scope, "runtime_path", lambda relative: tmp_path / relative)
     monkeypatch.setattr(scope, "read_warehouse_config", lambda: dict(orgCode="12", warehouseCode="WH01", erpId="12"))
+    monkeypatch.setattr("apps.warehouse_data.load_specs", lambda *args: dict(rows=SPECS))
+    monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
     return tmp_path
 
 
@@ -53,6 +58,33 @@ def test_legacy_belongs_only_to_original_selection(isolated):
     assert json.loads(old.read_text())['slotting']['time_limit_s'] == 77
 
 
+def test_explicit_scope_before_warehouse_selection(isolated, monkeypatch):
+    from apps.settings_api import router as algorithms
+    from apps.business_settings_api import router as business
+    from apps.turnover_api import router as turnover
+    from apps.warehouse_service import router as warehouse
+    monkeypatch.setattr(scope, "read_warehouse_config", lambda: None)
+    old = isolated / 'config/algorithm_config.json'
+    old.parent.mkdir(parents=True)
+    old.write_text(SettingsDocument(slotting=SolverSettings(time_limit_s=77)).model_dump_json(), encoding='utf-8')
+    app = FastAPI()
+    for router in (algorithms, business, turnover, warehouse):
+        app.include_router(router)
+    client = TestClient(app)
+    assert client.get('/api/settings').status_code == 422
+    response = client.get('/api/settings', params=CURRENT)
+    assert response.status_code == 200
+    assert response.json()['slotting']['time_limit_s'] == 10
+    assert client.get('/api/business-settings', params=CURRENT).json() == {'rules': []}
+    for path in ('/api/sku-turnover', '/api/sku-turnover/settings', '/api/warehouse/locations/borrowing'):
+        assert client.get(path, params=CURRENT).status_code == 200
+    assert not (isolated / 'config/settings_legacy_scope.json').exists()
+    assert json.loads(old.read_text())['slotting']['time_limit_s'] == 77
+    # 保存全局仓库配置后，再按原有规则迁移历史配置。
+    monkeypatch.setattr(scope, "read_warehouse_config", lambda: dict(orgCode="12", warehouseCode="WH01", erpId="12"))
+    assert client.get('/api/settings', params=CURRENT).json()['slotting']['time_limit_s'] == 77
+
+
 @pytest.mark.parametrize('changes', [dict(org_code='13'), dict(warehouse_code='WH02'), dict(project_code='P2')])
 def test_each_scope_dimension_is_independent(isolated, changes):
     with scope.use_scope(CURRENT):
@@ -71,7 +103,8 @@ def test_each_scope_dimension_is_independent(isolated, changes):
         assert sku_turnover.read_latest()['sku_count'] == 1
 
 
-def test_all_apis_use_explicit_scope_and_validate_warehouse(isolated):
+@pytest.mark.parametrize('method', ['PUT', 'POST'])
+def test_all_apis_use_explicit_scope_and_validate_warehouse(isolated, method):
     from apps.settings_api import router as algorithms
     from apps.business_settings_api import router as business
     from apps.turnover_api import router as turnover
@@ -80,13 +113,19 @@ def test_all_apis_use_explicit_scope_and_validate_warehouse(isolated):
         app.include_router(router)
     client = TestClient(app)
     other = CURRENT | dict(project_code='P2')
-    response = client.put('/api/settings/slotting', params=CURRENT, json=SolverSettings(time_limit_s=31).model_dump())
+    response = client.request(method, '/api/settings/slotting', params=CURRENT, json=SolverSettings(time_limit_s=31).model_dump())
     assert response.status_code == 200
     assert response.json()['scope'] == CURRENT
     assert client.get('/api/settings', params=other).json()['slotting']['time_limit_s'] == 10
-    assert client.put('/api/business-settings', params=CURRENT, json={'rules': [shelf()]}).status_code == 200
+    assert client.get('/api/settings', params=CURRENT).json()['slotting']['time_limit_s'] == 31
+    assert client.request(method, '/api/settings/picking_path', params=CURRENT,
+                          json=dict(heuristic_algorithm='ALNS', time_limit_s=23)).status_code == 200
+    assert client.get('/api/settings', params=CURRENT).json()['picking_path']['heuristic_algorithm'] == 'ALNS'
+    assert client.request(method, '/api/settings/slotting', params=CURRENT, json=dict(threads=0)).status_code == 422
+    assert client.get('/api/settings', params=CURRENT).json()['slotting']['time_limit_s'] == 31
+    assert client.request(method, '/api/business-settings', params=CURRENT, json={'rules': [shelf()]}).status_code == 200
     assert client.get('/api/business-settings', params=other).json() == {'rules': []}
-    assert client.put('/api/business-settings', params=CURRENT, json={'rules': [shelf('WH02')]}).status_code == 422
+    assert client.request(method, '/api/business-settings', params=CURRENT, json={'rules': [shelf('WH02')]}).status_code == 422
     response = client.post('/api/sku-turnover/update', params=CURRENT,
                            files={'file': ('orders.csv', HISTORY, 'text/csv')}, data={'end_date': '2026-11-01'})
     assert response.status_code == 200
@@ -107,7 +146,7 @@ def test_planning_uses_requested_combination(isolated, monkeypatch):
         return dict(status='feasible', assignments=[], warnings=[], message='done')
     monkeypatch.setattr(warehouse_service.inbound_service, 'plan', fake_plan)
     payload = dict(settings_scope=CURRENT, inventory=[], orders=[dict(row(qty='40'), warehouse_code='WH01', project_name='老窖城配项目')],
-                   specs=[dict(编码='A', 货品名称='A', 托含量='40')])
+                   specs=SPECS)
     result = warehouse_service.plan('slotting', payload, output_root=isolated / 'runs')
     assert result['status'] == 'feasible'
     assert seen == [(CURRENT, 41)]

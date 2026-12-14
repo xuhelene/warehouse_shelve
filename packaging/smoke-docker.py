@@ -1,6 +1,7 @@
 """HTTP 冒烟测试；仅对测试实例运行，会创建两次规划及结果文件。"""
 import argparse
 import json
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
@@ -23,13 +24,32 @@ def main():
                  "/warehouse-preview", "/static/warehouse-preview.js", "/openapi.json"]:
         call(path)
     options = call("/api/warehouse/config-options")
-    call("/api/warehouse/config", options["selected"], method="PUT")
+    query = "?" + urlencode(dict(org_code=options["selected"]["orgCode"],
+                                 warehouse_code=options["selected"]["warehouseCode"],
+                                 project_code=options["selected"]["erpId"]))
+    for path in ("/api/settings", "/api/business-settings", "/api/sku-turnover",
+                 "/api/sku-turnover/settings", "/api/warehouse/locations/borrowing"):
+        call(path + query)
+    print("PASS settings before saving warehouse selection")
+    call("/api/warehouse/selection", options["selected"], method="POST")
     owners = call("/api/warehouse/owners")["rows"]
     owner = next(row for row in owners if row["project_name"] == options["selected"]["erpName"])
     settings = call("/api/settings")
     assert all(settings[key]["backend"] == "heuristic" for key in ("slotting", "picking_path")), "Use a fresh heuristic test instance"
     for key in ("slotting", "picking_path"):
-        call("/api/settings/" + key, {**settings[key], "threads": 2}, method="PUT")
+        call("/api/settings/" + key, {**settings[key], "threads": 2}, method="POST")
+    assert all(call("/api/settings")[key]["threads"] == 2 for key in ("slotting", "picking_path"))
+    bounds = dict(rack_start=14, rack_end=16, column_start=1, column_end=45, level_start=1, level_end=5)
+    configurations = {
+        "/api/business-settings": dict(rules=[dict(warehouse_code=owner["warehouse_code"], kind="owner", code=owner["code"], **bounds)]),
+        "/api/sku-turnover/settings": dict(enabled=False, source="history"),
+        "/api/warehouse/locations/borrowing": dict(enabled=False, ranges=[bounds]),
+    }
+    for path, values in configurations.items():
+        assert call(path, values, method="POST") == values
+        saved = call(path)
+        assert all(saved[key] == value for key, value in values.items()), path
+    print("PASS POST save and reload for algorithm, business, turnover and borrowing settings")
     for module in ("slotting", "picking-path"):
         for kind in ("inventory", "orders"):
             assert call(f"/api/{module}/inputs/{kind}/sample")["count"] > 0
@@ -50,20 +70,19 @@ def main():
         print(f"PASS {module}: {result['run_id']}")
     print("PASS pages, static assets, sample data, heuristic planning, saved results")
     if args.solvers:
-        import pandas as pd
-        from solvers.slotting_ortools_backend import solve_with_ortools
-        from solvers.picking_path_ortools_backend import solve_picking_path_with_ortools
-        from modules.picking_path.service import _all_shortest_paths
-        slots = pd.DataFrame([dict(slot_id="S1", pallet_cap=2, slot_cost=1)])
-        items = pd.DataFrame([dict(item_id="A", qty_boxes=10, boxes_per_pallet=10)])
-        candidates = pd.DataFrame([dict(item_id="A", slot_id="S1", pallet_cap=2, cap_boxes=20)])
-        solution, _ = solve_with_ortools(slots, items, candidates, time_limit_s=5, num_search_workers=1)
-        assert solution.qty_boxes_in_slot.sum() == 10
-        tasks = pd.DataFrame([dict(route_id="R", pick_node_id="P")])
-        graph = {"S": {"P": 2}, "P": {"S": 2, "E": 3}, "E": {"P": 3}}
-        sequence, meta = solve_picking_path_with_ortools(tasks, graph, "S", "E", _all_shortest_paths,
-                                                       time_limit_s=5, num_search_workers=1)
-        assert sequence["R"] == ["P"] and meta["objective_value"] == 5
+        from decimal import Decimal as D
+        from core.warehouse_layout import WarehouseLayout
+        from solvers import warehouse_inbound_ortools, warehouse_outbound_ortools
+        item = dict(order_no="SO", warehouse_code="WH01", project_name="P", owner_code="O", sku_id="A",
+                    base_unit="瓶", conversion_ratio=D(1), timestamp="2026-01-01T00:00:00", unit="箱")
+        caps, config = {("O", "A"): D(10)}, dict(time_limit_s=5, threads=1)
+        inbound = warehouse_inbound_ortools.solve([], [dict(item, base_quantity=D(10), boxes=D(10))], caps,
+                                                  WarehouseLayout(), {}, config)
+        assert len(inbound["assignments"]) == 1 and not inbound["unassigned"], inbound
+        stock = [dict(item, slot_id="C15-1-2", base_quantity=D(15), available_base=D(15))]
+        outbound = warehouse_outbound_ortools.solve(stock, [dict(item, base_quantity=D(15))], caps,
+                                                    WarehouseLayout(), 0, config)
+        assert not outbound["shortages"] and len(outbound["trips"]) == 2, outbound
         print("PASS OR-Tools slotting and picking backends")
 
 

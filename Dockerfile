@@ -7,6 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+COPY client.ini ./client.ini
 COPY apps/ apps/
 COPY core/ core/
 COPY modules/ modules/
@@ -18,5 +19,5 @@ COPY config/location_catalog.json config/location_catalog.json
 RUN mkdir -p results config
 EXPOSE 8010
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/whshelve/api/modules', timeout=3)"
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/whshelve/', timeout=3)"
 CMD ["python", "-m", "uvicorn", "apps.web_portal:app", "--host", "0.0.0.0", "--port", "8010"]

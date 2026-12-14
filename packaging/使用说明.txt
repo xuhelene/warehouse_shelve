@@ -24,7 +24,7 @@
      点「开始求解」会提示 COPT 不可用，改选 OR-Tools 或 Heuristic 即可。
 
 四、结果文件在哪
-   所有求解结果都写在 exe 同目录的 results\web_jobs\<任务编号>\outputs\ 下，
+   所有求解结果都写在 exe 同目录的 results\warehouse\<任务编号>\ 下，
    页面上也可以直接点击下载。
 
 五、常见问题

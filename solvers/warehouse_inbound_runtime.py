@@ -1,4 +1,4 @@
-"""Web入库COPT：每进程一个专属线程、独立模型及有界排队。"""
+"""Web COPT：每进程一个专属线程、独立模型及有界排队；入库、出库共用同一线程、环境和队列。"""
 import atexit
 from concurrent.futures import Future
 from contextvars import copy_context
@@ -9,6 +9,7 @@ from time import perf_counter
 
 from modules.slotting.inbound_distance_cache import ScopedDistanceCaches
 from solvers import warehouse_inbound_copt as backend
+from solvers import warehouse_outbound_copt as outbound_backend
 
 
 def optimized_config(config):
@@ -26,16 +27,22 @@ class InboundCoptRuntime:
         self.thread.start()
 
     def submit(self, *args):
+        return self._submit("inbound", args)
+
+    def submit_outbound(self, *args):
+        return self._submit("outbound", args)
+
+    def _submit(self, kind, args):
         if get_ident() == self.thread.ident:
             raise RuntimeError("COPT求解线程不允许递归提交入库任务")
         future = Future()
         with self.lock:
             if self.closed:
-                raise RuntimeError("COPT入库服务正在关闭")
+                raise RuntimeError("COPT求解服务正在关闭")
             try:
-                self.queue.put_nowait((future, copy_context(), args, perf_counter()))
+                self.queue.put_nowait((future, copy_context(), kind, args, perf_counter()))
             except Full:
-                raise RuntimeError("COPT入库任务繁忙，已有8个请求排队，请稍后重试") from None
+                raise RuntimeError("COPT任务繁忙（入库、出库共用），已有8个请求排队，请稍后重试") from None
         return future
 
     def _loop(self):
@@ -47,11 +54,12 @@ class InboundCoptRuntime:
                 try:
                     if item is None:
                         break
-                    future, context, args, queued_at = item
+                    future, context, kind, args, queued_at = item
                     if not future.set_running_or_notify_cancel():
                         continue
                     try:
-                        result = context.run(self._execute, session, caches, args, queued_at)
+                        execute = self._execute if kind == "inbound" else self._execute_outbound
+                        result = context.run(execute, session, caches, args, queued_at)
                     except BaseException as error:
                         future.set_exception(error)
                     else:
@@ -85,11 +93,27 @@ class InboundCoptRuntime:
         result["copt_runtime"] = self._metadata(session, cache, wait)
         return result
 
+    def _execute_outbound(self, session, caches, args, queued_at):
+        # 出库路径距离计算量小，不使用距离缓存。
+        wait = perf_counter() - queued_at
+        try:
+            result = outbound_backend.solve(*args, session=session)
+        except Exception as error:
+            try:
+                session.invalidate()
+            except Exception as cleanup:
+                error.args = (f"{error}；环境清理失败：{cleanup}",)
+            error.copt_runtime = self._metadata(session, None, wait, "outbound")
+            raise
+        result["copt_runtime"] = self._metadata(session, None, wait, "outbound")
+        return result
+
     @staticmethod
-    def _metadata(session, cache, wait):
-        return dict(profile="optimized_inbound", process_id=os.getpid(), worker_thread_id=get_ident(),
+    def _metadata(session, cache, wait, profile="optimized_inbound"):
+        return dict(profile=profile, process_id=os.getpid(), worker_thread_id=get_ident(),
                     queue_limit=8, queue_wait_s=wait, environment_created=session.stats["created"],
-                    environment_reused_calls=session.stats["reused_calls"], distance_cache=cache.report())
+                    environment_reused_calls=session.stats["reused_calls"],
+                    distance_cache=cache.report() if cache is not None else None)
 
     def close(self):
         if get_ident() == self.thread.ident:
@@ -102,7 +126,7 @@ class InboundCoptRuntime:
             self.queue.put(None)
         self.thread.join()
         if self.close_error is not None:
-            raise RuntimeError(f"COPT入库环境关闭失败：{self.close_error}") from self.close_error
+            raise RuntimeError(f"COPT环境关闭失败：{self.close_error}") from self.close_error
 
 
 _lock = Lock()
@@ -117,13 +141,21 @@ def start_runtime():
 
 
 def solve(*args):
+    return _run("inbound", args)
+
+
+def solve_outbound(*args):
+    return _run("outbound", args)
+
+
+def _run(kind, args):
     global _runtime
     with _lock:
         if _stopped:
-            raise RuntimeError("COPT入库服务已关闭，请重启服务")
+            raise RuntimeError("COPT求解服务已关闭，请重启服务")
         if _runtime is None:
             _runtime = InboundCoptRuntime()
-        future = _runtime.submit(*args)
+        future = _runtime._submit(kind, args)
     return future.result()
 
 

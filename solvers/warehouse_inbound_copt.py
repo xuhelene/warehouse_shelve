@@ -1,17 +1,17 @@
-"""立体库 COPT 求解：上架量、距离、层位偏好依次优化。"""
+"""立体库 COPT 求解：先最大化上架量，再按业务优先级优化借位、层位偏好和距离。"""
 from time import monotonic, perf_counter
 from threading import get_ident
 from math import isfinite
 
 from modules.slotting.inbound_model import (
     aggregate_groups, build_model, build_result, expand_selection, model_statistics,
-    preferred_levels, prepare_groups,
+    is_subbox, preferred_levels, prepare_groups,
 )
 from solvers.copt_runtime import load_copt, create_env
 from modules.slotting.inbound_objectives import integer_distance_costs, PREPROCESS_TIMING_FIELDS
 
 
-TIMING_FIELDS = ("import_s", "environment_s", "modeling_s", "quantity_solve_s", "distance_solve_s",
+TIMING_FIELDS = ("import_s", "environment_s", "modeling_s", "quantity_solve_s", "project_solve_s", "subbox_solve_s", "distance_solve_s",
                  "preference_solve_s", "combined_solve_s", "result_read_s", "model_release_s", "environment_close_s")
 # result_read_s 的子项，不参与 total_s 的分项加总。
 READ_TIMING_FIELDS = ("variable_read_s",)
@@ -138,9 +138,19 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
         slot_usage = {} if strategy["requested"] == "combined" else None
         x, distance = build_model(cp, COPT, model, groups, occupied, empty, allow_mix, capacities, layout, deadline,
                                   slot_usage=slot_usage)
+        # 首要目标按箱数最大化上架量，而非最大化上架托数；偏好目标统计偏离推荐层位的组数。
         quantity = cp.quicksum(float(groups[i]["row"]["boxes"]) * v for (i, s), v in x.items())
         penalty = cp.quicksum(v for (i, s), v in x.items() if layout.slots[s]["level"] not in preferred_levels(groups[i]))
-        objectives = [("quantity", quantity, COPT.MAXIMIZE), ("distance", distance, COPT.MINIMIZE), ("preference", penalty, COPT.MINIMIZE)]
+        # 字典序：上架箱数最大 → 借位组数最少（若启用）→ 不足一箱尾板进第1层最多（若存在）
+        # → 层位偏好违背最少 → 搬运距离最短；后续阶段须保留前面阶段的最优值。
+        objectives = [("quantity", quantity, COPT.MAXIMIZE), ("preference", penalty, COPT.MINIMIZE), ("distance", distance, COPT.MINIMIZE)]
+        if getattr(layout, "borrowed_slots", set()):
+            borrowed = cp.quicksum(v for (i, s), v in x.items() if s in layout.borrowed_slots)
+            objectives.insert(1, ("project", borrowed, COPT.MINIMIZE))
+        if any(is_subbox(g) for g in groups):
+            # 5.4严格优先：先让尽可能多的不足一箱尾板进第1层，再看其他层位偏好。
+            on_floor = cp.quicksum(v for (i, s), v in x.items() if is_subbox(groups[i]) and layout.slots[s]["level"] == 1)
+            objectives.insert(len(objectives) - 2, ("subbox", on_floor, COPT.MAXIMIZE))
         costs = None
         if strategy["requested"] == "combined":
             costs, metadata = integer_distance_costs(layout, slot_usage, len(original_groups), deadline,
@@ -151,13 +161,14 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
             if costs is not None:
                 expression_started = perf_counter()
                 try:
-                    combined = cp.quicksum(costs[s] * used for s, used in slot_usage.items()) * strategy["preference_weight"] + penalty
+                    # 仅合并偏好和距离：权重严格压过全部距离变化，保持“偏好先于距离”。
+                    combined = penalty * strategy["preference_weight"] + cp.quicksum(costs[s] * used for s, used in slot_usage.items())
                 finally:
                     expression_seconds = perf_counter() - expression_started
                     timings["combined_expression_s"] += expression_seconds
                     strategy["preprocess_timings"]["combined_expression_s"] += expression_seconds
                 strategy["actual"] = "combined"
-                objectives = [("quantity", quantity, COPT.MAXIMIZE), ("combined", combined, COPT.MINIMIZE)]
+                objectives = [o for o in objectives if o[0] in {"quantity", "project", "subbox"}] + [("combined", combined, COPT.MINIMIZE)]
         timings["modeling_s"] += perf_counter() - tick
         selected, stages, warnings = [], [], []
         if strategy.get("fallback_reason") and x:
@@ -172,8 +183,8 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                 break
             tick = perf_counter()
             model.setParam(COPT.Param.TimeLimit, remaining)
-            # 数量及距离阶段必须证明最优，才能固定其值进入下一目标。
-            model.setParam(COPT.Param.RelGap, config.get("mip_gap", 0.005) if name == "preference" else 0)
+            # 数量及偏好阶段必须证明最优，才能固定其值进入下一目标。
+            model.setParam(COPT.Param.RelGap, config.get("mip_gap", 0.005) if name == "distance" else 0)
             model.setObjective(objective, sense)
             timings["modeling_s"] += perf_counter() - tick
             tick = perf_counter()
@@ -202,7 +213,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                     if name == "combined":
                         slots = {s for i, s in selected}
                         preference = sum(layout.slots[s]["level"] not in preferred_levels(groups[i]) for i, s in selected)
-                        expected = sum(costs[s] for s in slots) * strategy["preference_weight"] + preference
+                        expected = preference * strategy["preference_weight"] + sum(costs[s] for s in slots)
                         if abs(expected - value) > 1e-4:
                             raise RuntimeError("合并目标值与整数方案校验不一致")
                         proven = proven and abs(value - bound) < 1e-4
@@ -210,7 +221,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                             proven_optimal=proven, solve_time_s=stage_seconds, variable_read_s=variable_seconds)
                         # 保留三个业务目标字段；组合目标界不能拆成两个独立目标界。
                         distance_value = sum(layout.leg("STAGING", s)["distance"] for s in slots)
-                        for logical_name, logical_value in (("distance", distance_value), ("preference", preference)):
+                        for logical_name, logical_value in (("preference", preference), ("distance", distance_value)):
                             stages.append(dict(name=logical_name, status=status, objective=logical_value,
                                 best_bound=logical_value if proven else None, mip_gap=0 if proven else None,
                                 proven_optimal=proven, derived_from="combined"))
@@ -227,9 +238,12 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
             if not proven:
                 warnings.append(f"{name}阶段未证明最优，返回当前可行方案")
                 break
-            if name not in {"preference", "combined"}:
+            if name not in {"distance", "combined"}:
                 tick = perf_counter()
-                model.addConstr(objective == value)
+                # 将本阶段最优值转成后续阶段的硬约束，防止为改善低优先级目标牺牲高优先级目标。
+                # 箱数为小数时浮点等式可能因容差不可行；按方向留极小余量固定前一阶段目标。
+                tolerance = 1e-6 * max(1, abs(value))
+                model.addConstr(objective >= value - tolerance if sense == COPT.MAXIMIZE else objective <= value + tolerance)
                 timings["modeling_s"] += perf_counter() - tick
         if not stages:
             raise TimeoutError("入库建模达到时间上限，未生成可行方案")

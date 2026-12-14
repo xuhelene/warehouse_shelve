@@ -22,7 +22,12 @@ async function check(offline = false, missing = false) {
     Option: function(text, value) { this.text = text; this.value = value; },
     fetch: async (url, request) => ({ok: !missing, json: async () => {
       if (missing) return {detail:'仓库接口不可用，且没有可用的历史配置，无法离线使用'};
-      if (request) { urls.push(url); saved.push(JSON.parse(request.body)); return {...saved.at(-1), offline}; }
+      if (!request?.method) assert.equal(request?.cache, 'no-store', '后退时不能读取缓存的项目配置');
+      if (request?.method) {
+        assert.equal(request.method, 'POST', '仓库配置保存使用可通过平台网关的 POST');
+        assert.equal(url.split('?')[0], '/whshelve/api/warehouse/selection');
+        urls.push(url); saved.push(JSON.parse(request.body)); return {...saved.at(-1), offline};
+      }
       return {warehouses: offline ? [rows[1]] : rows, supportedOrgCodes: ['12'], defaultOrgCode: '12', selected: offline ? rows[1] : null, offline};
     }})
   });
@@ -37,6 +42,7 @@ async function check(offline = false, missing = false) {
   assert.equal(get('warehouse').value, 'WH01');
   assert.deepEqual(saved[0], rows[1]);
   assert.equal(window.warehouseConfigScope.warehouse_code, 'WH01');
+  assert.deepEqual({...window.warehouseConfigScope.project_codes}, {'12': '12'}, '项目编码映射来自同仓库的下拉选项');
   if (offline) {
     assert(get('warehouse-config-status').textContent.startsWith('离线：'));
     assert(urls[0].endsWith('?offline=true'));

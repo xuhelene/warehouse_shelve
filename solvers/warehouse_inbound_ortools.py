@@ -2,7 +2,7 @@
 from time import monotonic, perf_counter
 
 from modules.slotting.inbound_model import (
-    build_assignment_model, build_result, preferred_levels, prepare_groups,
+    build_assignment_model, build_result, is_subbox, preferred_levels, prepare_groups,
     aggregate_groups, expand_selection, model_statistics,
 )
 from solvers.warehouse_inbound_matching import match
@@ -24,7 +24,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
     groups, occupied, empty, allow_mix = prepare_groups(
         inventory, orders, capacities, layout, grades, deadline,
     )
-    if use_matching and groups and not allow_mix:
+    if use_matching and groups and not allow_mix and not getattr(layout, "borrowed_slots", set()):
         matched = match(groups, empty, layout, deadline)
         if matched is not None:
             selected, stages = matched
@@ -42,16 +42,27 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
         model.BoolVar, model.Add, model.Sum, groups, occupied, empty,
         allow_mix, capacities, layout, deadline,
     )
+    # 上架量按箱数计；偏好惩罚按偏离推荐层位的组数计，不按箱数加权。
     quantity = model.Sum(float(groups[i]["row"]["boxes"]) * v for (i, s), v in x.items())
     penalty = model.Sum(v for (i, s), v in x.items()
                         if layout.slots[s]["level"] not in preferred_levels(groups[i]))
     selected, stages, warnings = [], [], []
     params = pywraplp.MPSolverParameters()
-    for name, objective in (("quantity", quantity), ("distance", distance), ("preference", penalty)):
+    # 字典序与COPT一致：箱数最大 → 借位最少（可选）→ 不足一箱尾板进第1层最多（可选）
+    # → 层位偏好违背最少 → 距离最短；通过逐阶段求解和锁定最优值实现。
+    objectives = [("quantity", quantity), ("preference", penalty), ("distance", distance)]
+    if getattr(layout, "borrowed_slots", set()):
+        borrowed = model.Sum(v for (i, s), v in x.items() if s in layout.borrowed_slots)
+        objectives.insert(1, ("project", borrowed))
+    if any(is_subbox(g) for g in groups):
+        # 5.4严格优先：先让尽可能多的不足一箱尾板进第1层，再看其他层位偏好。
+        on_floor = model.Sum(v for (i, s), v in x.items() if is_subbox(groups[i]) and layout.slots[s]["level"] == 1)
+        objectives.insert(len(objectives) - 2, ("subbox", on_floor))
+    for name, objective in objectives:
         if not x:
             stages.append(dict(name=name, status=model.OPTIMAL, objective=0, best_bound=0, mip_gap=0, trivial=True, proven_optimal=True, solve_time_s=0))
             continue
-        if name == "quantity":
+        if name in {"quantity", "subbox"}:
             model.Maximize(objective)
         else:
             model.Minimize(objective)
@@ -78,7 +89,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
             warnings.append("达到时间上限，保留前一阶段可行方案")
             break
         stage_model.SetTimeLimit(max(1, int(remaining * 1000)))
-        params.SetDoubleParam(params.RELATIVE_MIP_GAP, config.get("mip_gap", 0.005) if name == "preference" else 0)
+        params.SetDoubleParam(params.RELATIVE_MIP_GAP, config.get("mip_gap", 0.005) if name == "distance" else 0)
         solve_started = perf_counter()
         status = stage_model.Solve(params)
         stage_seconds = perf_counter() - solve_started
@@ -98,8 +109,11 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
         if status != model.OPTIMAL or gap > 1e-8:
             warnings.append(f"{name}阶段未证明最优，返回当前可行方案")
             break
-        if name != "preference":
-            model.Add(objective == value)
+        if name != "distance":
+            # 把已证明最优的本阶段目标作为后续硬约束，保护高优先级目标。
+            # 箱数为小数时浮点等式可能因容差不可行；按方向留极小余量固定前一阶段目标。
+            tolerance = 1e-6 * max(1, abs(value))
+            model.Add(objective >= value - tolerance if name in {"quantity", "subbox"} else objective <= value + tolerance)
     if not stages:
         raise TimeoutError("入库建模达到时间上限，未生成可行方案")
     result = build_result(inventory, layout, original_groups, occupied, allow_mix,
