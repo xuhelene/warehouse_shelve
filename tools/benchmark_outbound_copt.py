@@ -86,6 +86,7 @@ def run(case, flag, config, target, session):
                        max_task_nodes=max((s.get("pick_nodes", 0) for s in stages), default=0),
                        max_task_arcs=max((s.get("binary_arcs", 0) for s in stages), default=0),
                        capacity_cuts=sum(s.get("capacity_cuts", 0) for s in stages),
+                       minimum_capacity_cuts=sum(s.get("minimum_capacity_cuts", 0) for s in stages),
                        modeling_s=sum(s.get("modeling_s", 0) for s in stages),
                        optimizer_s=sum(s.get("optimizer_s", 0) for s in stages),
                        model_release_s=sum(s.get("model_release_s", 0) for s in stages),
@@ -132,6 +133,7 @@ def summarize(rows, target):
                 mean_modeling_s=sum(r["modeling_s"] for r in passed) / len(passed) if passed else None,
                 mean_optimizer_s=sum(r["optimizer_s"] for r in passed) / len(passed) if passed else None,
                 sum_capacity_cuts=sum(r["capacity_cuts"] for r in passed),
+                sum_minimum_capacity_cuts=sum(r.get("minimum_capacity_cuts", 0) for r in passed),
                 sum_distance=sum(r["distance"] for r in passed), sum_trips=sum(r["trips"] for r in passed),
                 sum_fulfilled_boxes=str(sum((Decimal(r["fulfilled_boxes"]) for r in passed), Decimal(0))),
                 sum_shortage_boxes=str(sum((Decimal(r["shortage_boxes"]) for r in passed), Decimal(0))))
@@ -226,8 +228,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=("all", "scenarios", "daily"), default="all")
     parser.add_argument("--mode", choices=("both", "order", "wave"), default="both")
-    parser.add_argument("--model-variant", choices=("baseline", "capacity_cuts", "both"), default="capacity_cuts",
-                        help="原模型、容量约束增强版，或同一次命令分别运行两版")
+    parser.add_argument("--model-variant", choices=("baseline", "capacity_cuts", "minimum_capacity", "both", "capacity_compare"),
+                        default="minimum_capacity", help="both比较原模型/第一轮；capacity_compare比较第一轮/最小容量推论")
     parser.add_argument("--scenarios", choices=("all", "requirement", "distribution"), default="all")
     parser.add_argument("--input", type=Path, help="替换合成场景的 JSON 对象或对象数组")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data/武汉联众_20260901-20261009_每日库存与订单")
@@ -250,7 +252,7 @@ def main(argv=None):
             raise ValueError("开始日期不能晚于结束日期")
         if args.dates and (args.start_date or args.end_date):
             raise ValueError("dates 不能与 start-date/end-date 同时使用")
-        if args.worker and (args.mode == "both" or args.suite == "all" or args.model_variant == "both" or args.output is None):
+        if args.worker and (args.mode == "both" or args.suite == "all" or args.model_variant in ("both", "capacity_compare") or args.output is None):
             raise ValueError("worker 必须指定单一 suite/mode/model-variant 和 output")
         for field in ("input", "data_dir", "specs", "output"):
             if getattr(args, field):
@@ -265,7 +267,8 @@ def main(argv=None):
         folder.mkdir(parents=True, exist_ok=False)
     except OSError as error:
         parser.error(str(error))
-    variants = ("baseline", "capacity_cuts") if args.model_variant == "both" else (args.model_variant,)
+    variants = {"both": ("baseline", "capacity_cuts"),
+                "capacity_compare": ("capacity_cuts", "minimum_capacity")}.get(args.model_variant, (args.model_variant,))
     report = dict(config=config, repeats=args.repeats, target_s=args.target_seconds, model_variants=variants, suites={})
     started = perf_counter()
     common = [sys.executable, "-u", "-m", "tools.benchmark_outbound_copt", "--worker", "--time-limit", str(args.time_limit),

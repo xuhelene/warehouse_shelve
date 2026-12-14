@@ -1,5 +1,6 @@
 """用独立 MIP 引擎验证出库分托和路径模型，无需 COPT 许可。"""
 from decimal import Decimal
+from math import ulp
 from types import SimpleNamespace
 
 from ortools.linear_solver import pywraplp
@@ -45,7 +46,8 @@ def test_repartitions_trips_to_reduce_complete_distance(monkeypatch, solver, str
 
 
 @pytest.mark.parametrize("flag, override, expected", [
-    (1, None, "capacity_cuts"), (0, None, "baseline"), (1, "baseline", "baseline"),
+    (1, None, "minimum_capacity"), (0, None, "baseline"), (1, "baseline", "baseline"),
+    (1, "capacity_cuts", "capacity_cuts"),
 ])
 def test_production_plan_uses_and_saves_capacity_cut_default(tmp_path, monkeypatch, flag, override, expected):
     from apps import warehouse_service
@@ -75,7 +77,38 @@ def test_production_plan_uses_and_saves_capacity_cut_default(tmp_path, monkeypat
     assert result["status"] == "feasible", result
     assert result["model_variant"] == expected
     assert result["solver_stages"]
-    assert all((s["capacity_cuts"] > 0) == (expected == "capacity_cuts") for s in result["solver_stages"])
+    assert all((s["capacity_cuts"] > 0) == (expected != "baseline") for s in result["solver_stages"])
     assert all(not s.get("used_baseline") for s in result["solver_stages"])
     assert result["copt_runtime"]["environment_created"] == 1
     assert warehouse_service.read_run(result["run_id"]) == result
+
+
+@pytest.mark.parametrize("scale", [1e-6, 1, 1e6])
+@pytest.mark.parametrize("extra_ulps, fallback", [(1, False), (64, True)])
+def test_distance_guard_ignores_roundoff_but_rejects_worse_routes(monkeypatch, scale, extra_ulps, fallback):
+    from tests.test_outbound_whole_units import stub_copt
+
+    stub_copt(monkeypatch)
+    positions = dict(STAGING=0, A=10 * scale, B=11 * scale)
+    layout = SimpleNamespace(slots={s: {"level": 1} for s in "AB"},
+                             leg=lambda a, b: dict(start=a, end=b, distance=abs(positions[a] - positions[b])))
+    stock = [dict(slot_id=s, sku_id=s, owner_code="O", base_unit="箱", timestamp=0,
+                  base_quantity=Decimal(5), available_base=Decimal(5), conversion_ratio=Decimal(1)) for s in "AB"]
+    orders = [dict(row, order_no="SO") for row in stock]
+    original_route = backend._route
+
+    def roundoff(*args, **kwargs):
+        route = original_route(*args, **kwargs)
+        route["distance"] += extra_ulps * ulp(route["distance"])
+        return route
+
+    monkeypatch.setattr(backend, "_route", roundoff)
+    result = backend.solve(stock, orders, {("O", s): Decimal(10) for s in "AB"}, layout, 1,
+                           dict(time_limit_s=10, threads=1))
+    stage = result["solver_stages"][0]
+    assert stage.get("used_baseline", False) == fallback
+    assert stage.get("used_incumbent", False) != fallback
+    assert (stage["distance_delta"] > stage["distance_tolerance"]) == fallback
+    if fallback:
+        assert stage["reason"] == "distance_worse_than_baseline"
+    assert sum(row["base_quantity"] for row in result["picks"]) == 10

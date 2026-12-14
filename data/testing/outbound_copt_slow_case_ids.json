@@ -1,0 +1,24 @@
+{
+  "daily_dates": ["2026-09-08"],
+  "scenario_ids": [
+    "multi_WHCP01_2sku_60boxes_mode0_tails",
+    "multi_WHCP01_2sku_60boxes_mode1_tails",
+    "multi_WHCP01_2sku_105boxes_mode0_tails",
+    "multi_WHCP01_2sku_105boxes_mode1_tails",
+    "multi_WHCP01_3sku_60boxes_mode1_tails",
+    "multi_WHCP01_3sku_105boxes_mode0_tails",
+    "multi_WHCP01_3sku_105boxes_mode1_tails",
+    "multi_WHCP01_4sku_60boxes_mode1_pallets",
+    "multi_WHCP01_4sku_60boxes_mode1_tails",
+    "multi_WHCP01_4sku_105boxes_mode0_tails",
+    "multi_WHCP01_4sku_105boxes_mode1_tails",
+    "multi_WHCP03_2sku_105boxes_mode1_tails",
+    "multi_WHCP03_3sku_60boxes_mode1_tails",
+    "multi_WHCP03_3sku_105boxes_mode0_tails",
+    "multi_WHCP03_3sku_105boxes_mode1_tails",
+    "multi_WHCP03_4sku_60boxes_mode1_tails",
+    "multi_WHCP03_4sku_105boxes_mode0_tails",
+    "multi_WHCP03_4sku_105boxes_mode1_pallets",
+    "multi_WHCP03_4sku_105boxes_mode1_tails"
+  ]
+}

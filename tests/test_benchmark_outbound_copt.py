@@ -29,7 +29,7 @@ def routing_engine(monkeypatch):
 
 
 @pytest.mark.parametrize("flag", [0, 1])
-@pytest.mark.parametrize("variant", ["baseline", "capacity_cuts"])
+@pytest.mark.parametrize("variant", ["baseline", "capacity_cuts", "minimum_capacity"])
 @pytest.mark.parametrize("case", scenarios(), ids=lambda c: c["id"])
 def test_requirement_cases_in_both_modes(routing_engine, tmp_path, case, flag, variant):
     original = deepcopy(case)
@@ -157,20 +157,23 @@ def test_parent_continues_all_four_batches_after_worker_failure(tmp_path, monkey
     assert set(report["suites"]) == {"scenarios_order", "scenarios_wave", "daily_order", "daily_wave"}
 
 
-def test_wave_ab_driver_records_actual_variant_and_cut_counts(routing_engine, tmp_path, monkeypatch):
+@pytest.mark.parametrize("comparison, variants", [
+    ("both", ["baseline", "capacity_cuts"]), ("capacity_compare", ["capacity_cuts", "minimum_capacity"]),
+])
+def test_wave_ab_driver_records_actual_variant_and_cut_counts(routing_engine, tmp_path, monkeypatch, comparison, variants):
     source = tmp_path / "case.json"
     source.write_text(json.dumps(next(c for c in scenarios() if c["id"] == "order_boundary_1")), encoding="utf-8")
     monkeypatch.setattr(benchmark, "execute", lambda command, log: benchmark.main(command[4:]))
     output = tmp_path / "ab"
-    assert benchmark.main(["--suite", "scenarios", "--mode", "wave", "--model-variant", "both",
+    assert benchmark.main(["--suite", "scenarios", "--mode", "wave", "--model-variant", comparison,
                            "--input", str(source), "--repeats", "1", "--output", str(output)]) == 0
     summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
-    assert summary["model_variants"] == ["baseline", "capacity_cuts"]
+    assert summary["model_variants"] == variants
     for variant in summary["model_variants"]:
         folder = output / f"scenarios_wave_{variant}"
         row = json.loads((folder / "runs.json").read_text(encoding="utf-8"))[0]
         assert row["model_variant"] == variant
-        assert (row["capacity_cuts"] > 0) == (variant == "capacity_cuts")
+        assert (row["capacity_cuts"] > 0) == (variant != "baseline")
         assert row["max_task_nodes"] == 2 and row["max_task_arcs"] == 6
         assert row["modeling_s"] >= 0 and row["optimizer_s"] >= 0
         env = json.loads((folder / "environment.json").read_text(encoding="utf-8"))

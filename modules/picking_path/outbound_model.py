@@ -8,8 +8,8 @@ from time import monotonic
 CAPACITY_CUT_LIMIT = 255
 
 
-def add_capacity_cuts(cp, model, arcs, slots, boxes, limits, deadline, stats):
-    """每个货位集合至少被 ceil(箱数/最大容量) 条路线访问；不改变整数可行路线。"""
+def add_capacity_cuts(cp, model, arcs, slots, boxes, limits, deadline, stats, *, minimum_capacity=True):
+    """最小容量节点所在路线受其容量限制，其余路线至多装最大容量；不改变整数可行路线。"""
     groups = {}
     for i, slot in enumerate(slots):
         groups.setdefault(slot, []).append(i)
@@ -19,18 +19,26 @@ def add_capacity_cuts(cp, model, arcs, slots, boxes, limits, deadline, stats):
     candidates = (chain.from_iterable(combinations(range(count), size) for size in range(1, count)) if count <= 8 else
                   chain(combinations(range(count), 1), combinations(range(count), 2)))
     quantities, capacities = list(map(Fraction, boxes)), list(map(Fraction, limits))
-    stats.update(capacity_cuts=0, capacity_cut_limit=CAPACITY_CUT_LIMIT,
+    stats.update(capacity_cuts=0, minimum_capacity_cuts=0, capacity_cut_limit=CAPACITY_CUT_LIMIT,
                  capacity_cut_scope="all_slot_subsets" if count <= 8 else "singletons_pairs_bounded")
     for selected in islice(chain([range(count)], candidates), CAPACITY_CUT_LIMIT):
         if monotonic() >= deadline:
             raise TimeoutError("出库COPT容量切割建模达到时间上限")
         subset = {i for group in selected for i in parts[group]}
-        lower = ceil(sum(quantities[i] for i in subset) / max(capacities[i] for i in subset))
+        total = sum(quantities[i] for i in subset)
+        maximum = max(capacities[i] for i in subset)
+        lower = ceil(total / maximum)
+        if minimum_capacity:
+            # m条访问路线的总容量至多为 min(Q) + (m-1)*max(Q)。
+            strengthened = max(1, 1 + ceil((total - min(capacities[i] for i in subset)) / maximum))
+            stats["minimum_capacity_cuts"] += strengthened > lower
+            lower = strengthened
         model.addConstr(cp.quicksum(arc for (i, j), arc in arcs.items() if i in subset and j not in subset) >= lower)
         stats["capacity_cuts"] += 1
 
 
-def build_model(cp, copt, model, picks, boxes, limits, distance, deadline, *, capacity_cuts=False, stats=None):
+def build_model(cp, copt, model, picks, boxes, limits, distance, deadline, *, capacity_cuts=False,
+                minimum_capacity=True, stats=None):
     # -1 为备货区。拣货点各有一条入弧和出弧，备货区允许多次进出。
     slots = [row["slot_id"] for row in picks]
     depot = -1
@@ -73,9 +81,10 @@ def build_model(cp, copt, model, picks, boxes, limits, distance, deadline, *, ca
         model.addConstr(cp.quicksum(outgoing[i]) == 1)
     if stats is None:
         stats = {}
-    stats.update(pick_nodes=len(slots), physical_slots=len(set(slots)), binary_arcs=len(arcs), capacity_cuts=0)
+    stats.update(pick_nodes=len(slots), physical_slots=len(set(slots)), binary_arcs=len(arcs),
+                 capacity_cuts=0, minimum_capacity_cuts=0)
     if capacity_cuts:
-        add_capacity_cuts(cp, model, arcs, slots, boxes, limits, deadline, stats)
+        add_capacity_cuts(cp, model, arcs, slots, boxes, limits, deadline, stats, minimum_capacity=minimum_capacity)
     # 目标：最小化全部选中运输段的总距离，包含每托从备货区出发及返回的路段。
     model.setObjective(cp.quicksum(distance(locations[i], locations[j]) * arc
                                   for (i, j), arc in arcs.items()), copt.MINIMIZE)

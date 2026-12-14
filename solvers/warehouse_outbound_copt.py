@@ -1,5 +1,6 @@
 """联合优化出库托盘分组及托内路径。"""
 from fractions import Fraction
+from math import isclose, ulp
 from time import monotonic, perf_counter
 
 from modules.picking_path.outbound_model import build_model
@@ -17,11 +18,11 @@ def release_model(model):
 
 
 def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
-    """正式波次默认启用容量切割；session 为 Web 线程共用环境，未提供时新建并关闭。"""
+    """正式波次默认启用最小容量推论；session 为 Web 线程共用环境，未提供时新建并关闭。"""
     deadline = monotonic() + config["time_limit_s"]
-    variant = config.get("outbound_model_variant", "capacity_cuts" if flag == 1 else "baseline")
-    if variant not in {"baseline", "capacity_cuts"}:
-        raise ValueError("出库COPT模型版本必须为baseline或capacity_cuts")
+    variant = config.get("outbound_model_variant", "minimum_capacity" if flag == 1 else "baseline")
+    if variant not in {"baseline", "capacity_cuts", "minimum_capacity"}:
+        raise ValueError("出库COPT模型版本必须为baseline、capacity_cuts或minimum_capacity")
     cp, copt = load_copt()
     stages = []
 
@@ -34,7 +35,8 @@ def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
         stage = dict(task=task, owner_code=picks[0]["owner_code"], used_incumbent=False,
                      model_variant=variant, baseline_distance=baseline["distance"],
                      pick_nodes=len(picks), physical_slots=len({p["slot_id"] for p in picks}),
-                     capacity_cuts=0, modeling_s=0.0, optimizer_s=0.0, model_release_s=0.0)
+                     capacity_cuts=0, minimum_capacity_cuts=0,
+                     modeling_s=0.0, optimizer_s=0.0, model_release_s=0.0)
         stages.append(stage)
         if monotonic() >= deadline:
             stage.update(status="time_limit", used_baseline=True)
@@ -44,7 +46,8 @@ def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
             tick = perf_counter()
             try:
                 arcs = build_model(cp, copt, model, picks, boxes, limits, distance, deadline,
-                                   capacity_cuts=variant == "capacity_cuts", stats=stage)
+                                   capacity_cuts=variant != "baseline",
+                                   minimum_capacity=variant == "minimum_capacity", stats=stage)
             except TimeoutError:
                 stage.update(status="time_limit", used_baseline=True)
                 return [baseline]
@@ -88,8 +91,12 @@ def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
                 stage.update(used_baseline=True, reason="route_validation")
                 return [baseline]
             rebuilt_distance = sum(route["distance"] for route in routes)
-            stage.update(reconstructed_distance=rebuilt_distance, distance_delta=rebuilt_distance - baseline["distance"])
-            if rebuilt_distance > baseline["distance"]:
+            # 两条路线各至多2*n段，仅容忍随累加次数和浮点精度缩放的舍入误差。
+            tolerance = 4 * len(picks) * max(ulp(rebuilt_distance), ulp(baseline["distance"]))
+            stage.update(reconstructed_distance=rebuilt_distance, distance_delta=rebuilt_distance - baseline["distance"],
+                         distance_tolerance=tolerance)
+            if rebuilt_distance > baseline["distance"] and not isclose(
+                    rebuilt_distance, baseline["distance"], rel_tol=0, abs_tol=tolerance):
                 stage.update(used_baseline=True, reason="distance_worse_than_baseline")
                 return [baseline]
             stage["used_incumbent"] = True

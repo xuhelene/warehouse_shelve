@@ -16,6 +16,8 @@ CASES = [
     ([6, 4, 2], [10, 10, 5], ["A", "B", "B"]),
     ([F(1, 3), F(2, 3), F(1, 2)], [1, 1, 1], ["A", "A", "B"]),
     ([4, 4, 4, 2], [8, 12, 8, 6], ["A", "A", "B", "C"]),
+    ([F(1, 2), 12, 12], [24, 32, 32], ["A", "A", "A"]),
+    ([1, 9], [2, 10], ["A", "B"]),
 ]
 
 
@@ -50,7 +52,7 @@ def test_cuts_preserve_every_enumerated_feasible_route(boxes, limits, slots):
     assert count
 
 
-def make_model(boxes, limits, slots, strengthened, lp=False):
+def make_model(boxes, limits, slots, strengthened, lp=False, minimum_capacity=True):
     solver = pywraplp.Solver.CreateSolver("GLOP" if lp else "SCIP")
     class Model:
         def addVar(self, vtype=None, lb=0, ub=1):
@@ -64,7 +66,7 @@ def make_model(boxes, limits, slots, strengthened, lp=False):
     stats = {}
     build_model(SimpleNamespace(quicksum=sum), SimpleNamespace(BINARY="B", MINIMIZE=-1), Model(),
                 [dict(slot_id=s) for s in slots], boxes, limits, distance, monotonic() + 10,
-                capacity_cuts=strengthened, stats=stats)
+                capacity_cuts=strengthened, minimum_capacity=minimum_capacity, stats=stats)
     solver.SetTimeLimit(3000)
     assert solver.Solve() == pywraplp.Solver.OPTIMAL
     return solver.Objective().Value(), stats, distance
@@ -89,6 +91,28 @@ def test_strengthening_closes_zero_cost_relaxation_on_repeated_slot():
     before, _, _ = make_model(boxes, limits, slots, False, lp=True)
     after, _, _ = make_model(boxes, limits, slots, True, lp=True)
     assert before == pytest.approx(0) and after == pytest.approx(20)
+
+
+def test_minimum_capacity_improves_lp_without_adding_rows_or_arcs():
+    boxes, limits, slots = CASES[4]
+    old, a, _ = make_model(boxes, limits, slots, True, lp=True, minimum_capacity=False)
+    new, b, _ = make_model(boxes, limits, slots, True, lp=True)
+    optimum, _, _ = make_model(boxes, limits, slots, True)
+    assert old < new == pytest.approx(optimum)
+    assert a["capacity_cuts"] == b["capacity_cuts"] == 1
+    assert a["minimum_capacity_cuts"] == 0 and b["minimum_capacity_cuts"] == 1
+    assert a["binary_arcs"] == b["binary_arcs"]
+
+
+@pytest.mark.parametrize("extra, expected", [(F(0), True), (F(1, 10**18), False)])
+def test_minimum_capacity_rounding_is_exact(extra, expected):
+    # A single route with 24 boxes is allowed, but any exact positive excess requires two.
+    added, stats = [], {}
+    add_capacity_cuts(SimpleNamespace(quicksum=sum), SimpleNamespace(addConstr=added.append),
+                      {(-1, 0): 1, (0, 1): 1, (1, 2): 1, (2, -1): 1}, ["A"] * 3,
+                      [F(1, 2), F(47, 4), F(47, 4) + extra], [24, 32, 32], monotonic() + 10, stats)
+    assert added == [expected]
+    assert stats["minimum_capacity_cuts"] == int(not expected)
 
 
 def test_cut_generation_is_bounded_and_total_set_is_first():
