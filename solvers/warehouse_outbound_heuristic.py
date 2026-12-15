@@ -4,6 +4,7 @@ from copy import deepcopy
 from decimal import Decimal, localcontext
 from fractions import Fraction
 from functools import lru_cache
+from math import fsum
 from time import monotonic
 
 from solvers.warehouse_outbound_vns import search
@@ -68,19 +69,19 @@ def _route(rows, capacities, layout, task, distance, deadline=None, emit=False):
     legs, picks, trips = [], [], []
     current, load, limit = "STAGING", Fraction(0), None
     owner = rows[0]["owner_code"] if rows else None
-    loaded_skus, total, trip_start = set(), 0., 0
+    loaded_skus, distances, trip_start = set(), [], 0
 
     def unload():
-        nonlocal current, load, limit, total, trip_start
+        nonlocal current, load, limit, trip_start
         if load:
             # 返回备货区卸货的路段也计入目标，卸货后才重置载量和本托容量。
-            total += distance(current, "STAGING")
+            distances.append(distance(current, "STAGING"))
             if emit:
                 leg = layout.leg(current, "STAGING")
                 leg.update(task=task, action="unload", owner_code=owner, load_before=_decimal(load), load_after=Decimal(0))
                 legs.append(leg)
                 trips.append(dict(task=task, owner_code=owner, loaded_boxes=_decimal(load),
-                                  legs=deepcopy(legs[trip_start:]), distance=sum(l["distance"] for l in legs[trip_start:])))
+                                  legs=deepcopy(legs[trip_start:]), distance=fsum(l["distance"] for l in legs[trip_start:])))
         current, load, limit = "STAGING", Fraction(0), None
         loaded_skus.clear()
         trip_start = len(legs)
@@ -112,7 +113,7 @@ def _route(rows, capacities, layout, task, distance, deadline=None, emit=False):
             if Fraction(quantity) > take_base:
                 quantity = quantity.next_minus()
             actual_boxes = Fraction(quantity) / ratio
-            total += distance(current, row["slot_id"])
+            distances.append(distance(current, row["slot_id"]))
             if emit:
                 boxes = quantity / row["conversion_ratio"]
                 detail = {**row, **layout.slots[row["slot_id"]], "task": task, "trip": len(trips) + 1,
@@ -134,7 +135,7 @@ def _route(rows, capacities, layout, task, distance, deadline=None, emit=False):
             if full:
                 unload()
     unload()
-    return dict(distance=total, legs=legs, picks=picks, trips=trips)
+    return dict(distance=fsum(distances), legs=legs, picks=picks, trips=trips)
 
 
 def solve(inventory, orders, capacities, layout, flag, deadline, *, search_method=None, route_strategy="VNS",
@@ -200,14 +201,12 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
 
     # 先构造全部任务的完整可行解，之后才在剩余时限内优化。
     plans = []
-    initial_distance = 0.
     for (task, owner), rows in tasks.items():
         # 整托独立直送，不参与散货分托和路径重排；COPT、OR-Tools也共享此规则。
         full, loose = _separate_full_pallets(rows, capacities)
         for pallet in full:
             baseline = _route(pallet, capacities, layout, task, distance, deadline, emit=True)
             plans.append((task, pallet, None, baseline))
-            initial_distance += baseline["distance"]
         rows = loose
         if not rows:
             continue
@@ -215,7 +214,6 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
         baseline = _route([rows[i] for i in initial], capacities, layout, task, distance, deadline,
                           emit=route_optimizer is not None)
         plans.append((task, rows, initial, baseline))
-        initial_distance += baseline["distance"]
     legs, picks, trips = [], [], []
     stats = dict(evaluations=0, improvements=0, perturbations=0, time_limit_reached=False)
     search_details = []
@@ -258,7 +256,7 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
         # 搜索耗尽时返回已有完整解；输出重建不再启动新的搜索。
         route = _route([rows[i] for i in sequence], capacities, layout, task, distance, emit=True)
         append_route(route)
-    stats["initial_distance"] = initial_distance
+    stats["initial_distance"] = fsum(plan[3]["distance"] for plan in plans)
     if route_strategy == "ALNS":
         stats["groups"] = search_details
         stats["iterations"] = sum(info.get("iterations", 0) for info in search_details)
@@ -275,6 +273,6 @@ def solve(inventory, orders, capacities, layout, flag, deadline, *, search_metho
     return dict(status="partial" if shortages else "feasible", storeBatchFlag=flag, strategy="FIFO",
                 warnings=warnings, route_strategy=route_strategy, search=stats,
                 picks=picks, trips=trips, legs=legs, shortages=shortages, remaining_inventory=stock,
-                cleared_slots=cleared, total_distance=sum(l["distance"] for l in legs),
+                cleared_slots=cleared, total_distance=fsum(l["distance"] for l in legs),
                 message="存在缺货，已输出可满足部分" if shortages else
                 f"出库{route_strategy}规划完成" if route_optimizer is not None else "出库启发式规划完成")

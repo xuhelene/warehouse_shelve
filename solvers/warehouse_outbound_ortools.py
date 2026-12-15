@@ -1,6 +1,6 @@
 """使用 OR-Tools CP-SAT 联合优化出库分托和托内路径。"""
 from fractions import Fraction
-from math import lcm
+from math import fsum, isclose, lcm, ulp
 from time import monotonic
 
 from modules.picking_path.outbound_model import build_ortools_model
@@ -30,7 +30,8 @@ def solve(inventory, orders, capacities, layout, flag, config, *, prune=True, hi
         picks = baseline["picks"]
         if len(picks) < 2:
             return [baseline]
-        stage = dict(task=task, owner_code=picks[0]["owner_code"], used_baseline=True)
+        stage = dict(task=task, owner_code=picks[0]["owner_code"], used_baseline=True,
+                     baseline_distance=baseline["distance"])
         stages.append(stage)
         started = monotonic()
         boxes = [Fraction(row["base_quantity"]) / Fraction(row["conversion_ratio"]) for row in picks]
@@ -89,7 +90,14 @@ def solve(inventory, orders, capacities, layout, flag, config, *, prune=True, hi
                 j = successors[j]
             routes.append(_route(_merge_trip_rows(rows), capacities, layout, task, distance, emit=True))
         stage.update(objective=solver.objective_value, best_bound=solver.best_objective_bound)
-        if sum(route["distance"] for route in routes) > baseline["distance"]:
+        rebuilt_distance = fsum(route["distance"] for route in routes)
+        # 与COPT一致，仅容忍随路段数和机器精度缩放的累加舍入误差。
+        tolerance = 4 * len(picks) * max(ulp(rebuilt_distance), ulp(baseline["distance"]))
+        stage.update(reconstructed_distance=rebuilt_distance, distance_delta=rebuilt_distance - baseline["distance"],
+                     distance_tolerance=tolerance)
+        if rebuilt_distance > baseline["distance"] and not isclose(
+                rebuilt_distance, baseline["distance"], rel_tol=0, abs_tol=tolerance):
+            stage["reason"] = "distance_worse_than_baseline"
             return [baseline]
         stage["used_baseline"] = False
         return routes

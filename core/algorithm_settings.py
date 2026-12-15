@@ -18,6 +18,7 @@ class SolverSettings(BaseModel):
     time_limit_s: float = Field(default=60, gt=0)
     threads: int = Field(default=8, gt=0, strict=True)
     mip_gap: float = Field(default=0.005, ge=0, le=1)
+    layer_weight: float = Field(default=1, ge=1, le=10)
 
 
 class PickingSettings(SolverSettings):

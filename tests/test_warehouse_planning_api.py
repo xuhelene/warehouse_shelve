@@ -44,8 +44,9 @@ def test_plan_save_read_result_and_input_validation(client):
     sheet = load_workbook(BytesIO(response.content)).active
     assert sheet.title == "出库拣货明细"
     assert sheet.max_row == len(data["pick_summary"]) + 1
-    assert sheet.cell(1, 15).value == "送出口趟次"
-    assert sheet.cell(2, 15).value == data["pick_summary"][0]["trip"]  # 6.4：Excel按趟次汇总展示
+    assert "周转等级" not in next(sheet.values)
+    assert sheet.cell(1, 14).value == "送出口趟次"
+    assert sheet.cell(2, 14).value == data["pick_summary"][0]["trip"]  # 6.4：Excel按趟次汇总展示
     assert "warehouse-result.js" in client.get("/warehouse-results/" + data["run_id"]).text
     assert client.get("/api/warehouse/runs/invalid").status_code == 404
     assert client.post("/api/slotting/plan", json={}).status_code == 422

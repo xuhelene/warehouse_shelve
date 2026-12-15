@@ -135,24 +135,31 @@ def test_all_apis_use_explicit_scope_and_validate_warehouse(isolated, method):
     assert client.get('/api/settings', params={'org_code': '12'}).status_code == 422
 
 
-def test_planning_uses_requested_combination(isolated, monkeypatch):
+@pytest.mark.parametrize('operation', ['slotting', 'picking_path'])
+@pytest.mark.parametrize('weight,nearest', [(1, 'C15-1-5'), (10, 'C15-10-2')])
+def test_planning_uses_requested_combination(isolated, monkeypatch, operation, weight, nearest):
     from apps import warehouse_service
     from tools.generate_inbound_test_data import row
     with scope.use_scope(CURRENT):
-        save_settings('slotting', SolverSettings(time_limit_s=41))
+        save_settings(operation, SolverSettings(time_limit_s=41, layer_weight=weight))
     seen = []
     def fake_plan(inventory, orders, capacities, layout, payload, config):
-        seen.append((scope.current_scope(), config['time_limit_s']))
+        seen.append((scope.current_scope(), config['time_limit_s'], layout.layer_weight))
+        assert min(['C15-1-5', 'C15-10-2'], key=lambda slot: layout.leg('STAGING', slot)['distance']) == nearest
         return dict(status='feasible', assignments=[], warnings=[], message='done')
-    monkeypatch.setattr(warehouse_service.inbound_service, 'plan', fake_plan)
+    task_service = warehouse_service.inbound_service if operation == 'slotting' else warehouse_service.outbound_service
+    monkeypatch.setattr(task_service, 'plan', fake_plan)
     payload = dict(settings_scope=CURRENT, inventory=[], orders=[dict(row(qty='40'), warehouse_code='WH01', project_name='老窖城配项目')],
                    specs=SPECS)
-    result = warehouse_service.plan('slotting', payload, output_root=isolated / 'runs')
+    result = warehouse_service.plan(operation, payload, output_root=isolated / 'runs')
     assert result['status'] == 'feasible'
-    assert seen == [(CURRENT, 41)]
+    assert seen == [(CURRENT, 41, weight)]
+    assert result['layer_weight'] == weight
+    saved_input = json.loads((isolated / 'runs' / result['run_id'] / 'input.json').read_text(encoding='utf-8'))
+    assert saved_input['layer_weight'] == weight
     assert result['settings_scope'] == CURRENT
     payload['settings_scope'] = CURRENT | dict(warehouse_code='WH02')
-    result = warehouse_service.plan('slotting', payload, output_root=isolated / 'runs')
+    result = warehouse_service.plan(operation, payload, output_root=isolated / 'runs')
     assert result['status'] == 'failed'
     assert '仓库必须' in result['message']
     assert scope.current_scope() is None

@@ -11,8 +11,8 @@ def test_initial_values_do_not_write_file(tmp_path):
     data = read_settings(path)
     assert not path.exists()
     assert data["persisted"] is False
-    assert data["slotting"] == dict(backend="heuristic", time_limit_s=10, threads=1, mip_gap=0.005)
-    assert data["picking_path"] == dict(backend="heuristic", time_limit_s=60, threads=8, mip_gap=0.005, heuristic_algorithm="VNS")
+    assert data["slotting"] == dict(backend="heuristic", time_limit_s=10, threads=1, mip_gap=0.005, layer_weight=1)
+    assert data["picking_path"] == dict(backend="heuristic", time_limit_s=60, threads=8, mip_gap=0.005, layer_weight=1, heuristic_algorithm="VNS")
 
 
 def test_picking_algorithm_persists_and_legacy_defaults_to_vns(tmp_path):
@@ -21,26 +21,32 @@ def test_picking_algorithm_persists_and_legacy_defaults_to_vns(tmp_path):
     assert read_settings(path)["picking_path"]["heuristic_algorithm"] == "ALNS"
     raw = json.loads(path.read_text())
     del raw["picking_path"]["heuristic_algorithm"]
+    del raw["slotting"]["layer_weight"]
+    del raw["picking_path"]["layer_weight"]
     path.write_text(json.dumps(raw))
     assert read_settings(path)["picking_path"]["heuristic_algorithm"] == "VNS"
+    assert read_settings(path)["slotting"]["layer_weight"] == 1
+    assert read_settings(path)["picking_path"]["layer_weight"] == 1
     with pytest.raises(ValidationError):
         PickingSettings(heuristic_algorithm="other")
 
 
 def test_tabs_save_independently_and_survive_reload(tmp_path):
     path = tmp_path / "config" / "algorithm_config.json"
-    save_settings("slotting", SolverSettings(backend="ortools", threads=4), path)
-    save_settings("picking_path", SolverSettings(backend="heuristic", time_limit_s=30), path)
+    save_settings("slotting", SolverSettings(backend="ortools", threads=4, layer_weight=10), path)
+    save_settings("picking_path", SolverSettings(backend="heuristic", time_limit_s=30, layer_weight=2.5), path)
     data = read_settings(path)
     assert data["slotting"]["backend"] == "ortools"
     assert data["slotting"]["threads"] == 4
     assert data["picking_path"]["backend"] == "heuristic"
+    assert data["slotting"]["layer_weight"] == 10
+    assert data["picking_path"]["layer_weight"] == 2.5
     assert data["version"] == 2
     assert data["planning_connected"] is True
     assert json.loads(path.read_text())["version"] == 2
 
 
-@pytest.mark.parametrize("values", [dict(backend="other"), dict(time_limit_s=0), dict(time_limit_s=float("inf")), dict(threads=1.5), dict(threads=0), dict(mip_gap=-1), dict(mip_gap=2)])
+@pytest.mark.parametrize("values", [dict(backend="other"), dict(time_limit_s=0), dict(time_limit_s=float("inf")), dict(threads=1.5), dict(threads=0), dict(mip_gap=-1), dict(mip_gap=2), dict(layer_weight=0.9), dict(layer_weight=10.1), dict(layer_weight=float("inf"))])
 def test_invalid_settings_are_rejected(values):
     with pytest.raises(ValidationError):
         SolverSettings(**values)

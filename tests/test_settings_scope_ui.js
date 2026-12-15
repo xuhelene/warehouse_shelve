@@ -76,7 +76,7 @@ async function algorithms() {
   const tabs = ['slotting', 'picking_path'].map(module => ({id: module, dataset: {module}, setAttribute() {}}));
   const context = {scope: {org_code: '12', warehouse_code: 'WH01', project_code: 'P1'}, guards: [],
     ready: Promise.resolve(), lock() {}, query() { return '?' + new URLSearchParams(this.scope); }};
-  const initial = {mip_gap: 0.003333333333, threads: 1, time_limit_s: 10, backend: 'heuristic'};
+  const initial = {mip_gap: 0.003333333333, threads: 1, time_limit_s: 10, backend: 'heuristic', layer_weight: 1};
   const documents = {P1: {slotting: {...initial}, picking_path: {...initial}},
     P2: {slotting: {...initial, time_limit_s: 60}, picking_path: {...initial}}};
   vm.runInNewContext(fs.readFileSync('apps/static/settings.js', 'utf8'), {
@@ -94,18 +94,26 @@ async function algorithms() {
   });
   await settle();
   assert.equal(get('time-limit').value, 10);
+  assert.equal(get('layer-weight').value, 1);
   assert.equal(context.guards[0](),true,'字段顺序及间隙显示精度不能产生未保存修改');
   get('time-limit').value = 22; get('settings-form').oninput();
+  get('layer-weight').value = '10'; get('settings-form').oninput();
+  assert.equal(get('layer-weight-value').textContent, '10');
   assert.equal(context.guards[0](), false);
   await get('settings-form').onsubmit({preventDefault() {}});
   assert.equal(documents.P1.slotting.time_limit_s, 22);
+  assert.equal(documents.P1.slotting.layer_weight, 10);
   assert.equal(context.guards[0](), true);
   context.scope.project_code = 'P2'; await listeners['settings-scope-changed']();
   assert.equal(get('time-limit').value, 60);
+  assert.equal(get('layer-weight').value, 1);
   context.scope.project_code = 'P1'; await listeners['settings-scope-changed']();
   assert.equal(get('time-limit').value, 22);
+  assert.equal(get('layer-weight').value, 10);
   assert(calls.some(url => url.includes('project_code=P2')));
   tabs[1].onclick();
+  assert.equal(get('layer-weight').value, 1);
+  get('layer-weight').value = '2.5'; get('settings-form').oninput();
   assert.equal(get('heuristic-algorithm').value, 'VNS');
   assert.equal(get('heuristic-algorithm-field').hidden, false);
   assert.equal(get('threads-field').hidden, true);
@@ -115,11 +123,14 @@ async function algorithms() {
   assert(get('heuristic-algorithm-help').textContent.includes('当前效果待验证'));
   await get('settings-form').onsubmit({preventDefault() {}});
   assert.equal(documents.P1.picking_path.heuristic_algorithm, 'ALNS');
+  assert.equal(documents.P1.picking_path.layer_weight, 2.5);
+  assert.equal(documents.P1.slotting.layer_weight, 10);
   get('backend').value = 'copt'; get('backend').onchange();
   assert.equal(get('heuristic-algorithm-field').hidden, true);
   assert.equal(get('threads-field').hidden, false);
   assert.equal(get('threads').disabled, false);
   tabs[0].onclick();
+  assert.equal(get('layer-weight').value, 10);
   assert.equal(get('heuristic-algorithm-field').hidden, true);
 }
 
@@ -187,8 +198,8 @@ async function algorithmLoadingAllowsProjectSwitch(){
   await settle();
   assert.equal(context.guards[0](),true,'读取期间无修改可以切换');
   context.scope.project_code='P2';const loading=listeners['settings-scope-changed']();
-  const config=time=>({slotting:{backend:'copt',time_limit_s:time,threads:1,mip_gap:0.005},
-    picking_path:{backend:'heuristic',time_limit_s:10,threads:1,mip_gap:0.005,heuristic_algorithm:'VNS'}});
+  const config=time=>({slotting:{backend:'copt',time_limit_s:time,threads:1,mip_gap:0.005,layer_weight:1},
+    picking_path:{backend:'heuristic',time_limit_s:10,threads:1,mip_gap:0.005,layer_weight:1,heuristic_algorithm:'VNS'}});
   pending[1]({ok:true,json:async()=>config(22)});await loading;
   assert.equal(get('time-limit').value,22);
   pending[0]({ok:true,json:async()=>config(11)});await settle();
