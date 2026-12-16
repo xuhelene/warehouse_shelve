@@ -39,6 +39,10 @@ async function check(failure=false) {
   assert.equal(context.scope.warehouse_code, 'WH');
   assert.equal(get('business-dialog').open, false);
   assert.equal(get('business-empty').hidden, false);
+  assert.equal(get('business-prefer-existing-tail').checked, false);
+  get('business-prefer-existing-tail').checked = true;
+  get('business-prefer-existing-tail').onchange();
+  assert.equal(context.guards[0](), false);
   get('business-open').onclick();
   assert.equal(get('business-dialog').open, true);
   get('business-cancel').onclick();
@@ -67,6 +71,7 @@ async function check(failure=false) {
   assert.equal(get('business-rows').children[0].children[1].textContent, 'A <SKU>');
   await get('business-save').onclick();
   assert.equal(saved[0].rules[0].code, 'A');
+  assert.equal(saved[0].prefer_existing_tail, true);
   assert.equal(get('business-save').disabled, true);
   assert.equal(context.guards[0](),true);
   get('business-rows').children[0].children[5].children[0].onclick();
@@ -77,6 +82,7 @@ async function check(failure=false) {
   context.scope.warehouse_code = 'OTHER';
   await listeners['settings-scope-changed']();
   assert.equal(get('business-codes').children.length, 0);
+  assert.equal(get('business-prefer-existing-tail').checked, false);
   const html = fs.readFileSync('apps/static/settings.html', 'utf8');
   assert(html.includes('data-section="business" aria-pressed="true"'));
   assert(html.includes('id="algorithm-settings" hidden'));

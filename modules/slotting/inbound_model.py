@@ -98,7 +98,7 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
             rows = occupied.get(slot, [])
             if slot not in empty:
                 # 已占用货位可接收尾托；允许同托整理，但不换货位。
-                if not (allow_mix and group["tail"] and info["level"] == 1 and rows
+                if not ((allow_mix or getattr(layout, "prefer_existing_tail", False)) and group["tail"] and info["level"] == 1 and rows
                         and all(r.get("project_name") == row.get("project_name") for r in rows)
                         and rows[0]["owner_code"] == row["owner_code"]):
                     continue
@@ -121,7 +121,7 @@ def build_assignment_model(binary, add, sum_terms, groups, occupied, empty, allo
         check_deadline(deadline)
         variables = [x[i, slot] for i in indices]
         slot_distance = layout.leg("STAGING", slot)["distance"]
-        can_share = allow_mix and layout.slots[slot]["level"] == 1
+        can_share = (allow_mix or slot in occupied and getattr(layout, "prefer_existing_tail", False)) and layout.slots[slot]["level"] == 1
         if not can_share:
             assigned = sum_terms(variables)
             if slot_usage is not None:
@@ -193,7 +193,7 @@ def build_result(inventory, layout, groups, occupied, allow_mix, selected, stage
     for slot, rows in occupied.items():
         if len({r["sku_id"] for r in rows}) > 1 and layout.slots[slot]["level"] != 1:
             warnings.append(f"现存混托货位{slot}不在第1层，保留占用且不追加货物；需另行移库处理")
-    expected = 3 + bool(getattr(layout, "borrowed_slots", set())) + any(is_subbox(g) for g in groups)
+    expected = 3 + bool(getattr(layout, "borrowed_slots", set())) + any(is_subbox(g) for g in groups) + bool(getattr(layout, "prefer_existing_tail", False))
     optimal = len(stages) == expected and all(stage.get("proven_optimal", False) for stage in stages)
     packing, packing_warnings = result_estimates(inventory, assignments)
     warnings.extend(packing_warnings)

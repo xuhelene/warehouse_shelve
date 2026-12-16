@@ -21,6 +21,7 @@
     get('save').disabled = busy || !dirty;
     get('add').disabled = busy;
     get('open').disabled = busy;
+    get('prefer-existing-tail').disabled = busy || !catalog;
     get('dirty').textContent = dirty ? '有未保存修改' : '未修改';
     get('dirty').classList.toggle('is-dirty', dirty);
   }
@@ -67,6 +68,7 @@
     return data;
   }
   get('kind').onchange = updateChoices;
+  get('prefer-existing-tail').onchange = () => { dirty = true; state('尾托混放偏好尚未保存'); };
   get('form').onsubmit = event => {
     event.preventDefault();
     if (busy) return;
@@ -87,7 +89,8 @@
   get('save').onclick = async () => {
     busy = true; saving = true; window.settingsContext.lock(true); render(); state('正在保存…');
     try {
-      const data = await request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rules})});
+      const data = await request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rules, prefer_existing_tail: get('prefer-existing-tail').checked})});
+      get('prefer-existing-tail').checked = data.prefer_existing_tail === true;
       rules = data.rules; dirty = false; state('已保存，下次货位推荐生效');
     } catch (error) { state(`保存失败：${error.message}`); }
     finally { busy = false; saving = false; window.settingsContext.lock(false); render(); state(get('status').textContent); }
@@ -96,6 +99,7 @@
   async function load() {
     const requestId = ++generation;
     rules=[];catalog=undefined;dirty=false;
+    get('prefer-existing-tail').checked = false;
     busy = true; state('正在读取当前组合配置…');
     get('rows').replaceChildren();
     try {
@@ -104,6 +108,7 @@
       if (requestId !== generation) return;
       if (!response.ok) throw Error(nextCatalog.detail);
       catalog = nextCatalog;
+      get('prefer-existing-tail').checked = data.prefer_existing_tail === true;
       rules = data.rules; dirty = false;
       busy = false; updateChoices(); render(); state('配置已读取');
     } catch (error) { if(requestId === generation)state(`读取失败，可切换项目重试：${error.message}`); }

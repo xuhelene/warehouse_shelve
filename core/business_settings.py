@@ -48,6 +48,7 @@ def _slots():
 class BusinessSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rules: list[ShelfRule] = Field(default_factory=list)
+    prefer_existing_tail: bool = Field(default=False, strict=True)
 
 
 _lock = threading.Lock()
@@ -92,6 +93,7 @@ def apply_rules(layout, orders, settings):
             candidates &= (own if specified else set(layout.slots)) - reserved
         allowed[key] = candidates
     layout.business_allowed = allowed
+    layout.prefer_existing_tail = settings.prefer_existing_tail
 
 
 def slot_allowed(layout, row, slot):

@@ -79,7 +79,10 @@ def test_invalid_ranges(changes):
 def test_save_reload(tmp_path):
     path = tmp_path / "business.json"
     assert read_settings(path).rules == []
-    values = BusinessSettings(rules=[rule()])
+    assert read_settings(path).prefer_existing_tail is False
+    path.write_text('{"rules": []}', encoding="utf-8")
+    assert read_settings(path).prefer_existing_tail is False
+    values = BusinessSettings(rules=[rule()], prefer_existing_tail=True)
     save_settings(values, path)
     assert read_settings(path) == values
     save_settings(BusinessSettings(), path)
@@ -98,7 +101,10 @@ def test_api_and_owner_catalog(tmp_path, monkeypatch, method):
     from apps.settings_scope import get_scope
     app.dependency_overrides[get_scope] = lambda: dict(org_code="12", warehouse_code="WH", project_code="12")
     client = TestClient(app)
-    assert client.get('/api/business-settings').json() == {"rules": []}
+    assert client.get('/api/business-settings').json() == {"rules": [], "prefer_existing_tail": False}
+    assert client.request(method, '/api/business-settings', json={"rules": [], "prefer_existing_tail": True}).status_code == 200
+    assert client.get('/api/business-settings').json()["prefer_existing_tail"] is True
+    assert client.request(method, '/api/business-settings', json={"prefer_existing_tail": "false"}).status_code == 422
     assert client.request(method, '/api/business-settings', json={"rules": [rule()]}).status_code == 200
     assert client.get('/api/business-settings').json()["rules"] == [rule()]
     assert client.request(method, '/api/business-settings', json={"rules": [rule() | {"level_end": 0}]}).status_code == 422

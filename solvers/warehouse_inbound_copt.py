@@ -11,7 +11,7 @@ from solvers.copt_runtime import load_copt, create_env
 from modules.slotting.inbound_objectives import integer_distance_costs, PREPROCESS_TIMING_FIELDS
 
 
-TIMING_FIELDS = ("import_s", "environment_s", "modeling_s", "quantity_solve_s", "project_solve_s", "subbox_solve_s", "distance_solve_s",
+TIMING_FIELDS = ("import_s", "environment_s", "modeling_s", "quantity_solve_s", "project_solve_s", "subbox_solve_s", "append_solve_s", "distance_solve_s",
                  "preference_solve_s", "combined_solve_s", "result_read_s", "model_release_s", "environment_close_s")
 # result_read_s 的子项，不参与 total_s 的分项加总。
 READ_TIMING_FIELDS = ("variable_read_s",)
@@ -142,7 +142,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
         quantity = cp.quicksum(float(groups[i]["row"]["boxes"]) * v for (i, s), v in x.items())
         penalty = cp.quicksum(v for (i, s), v in x.items() if layout.slots[s]["level"] not in preferred_levels(groups[i]))
         # 字典序：上架箱数最大 → 借位组数最少（若启用）→ 不足一箱尾板进第1层最多（若存在）
-        # → 层位偏好违背最少 → 搬运距离最短；后续阶段须保留前面阶段的最优值。
+        # → 已有尾托追加最多（若开启）→ 层位偏好违背最少 → 搬运距离最短。
         objectives = [("quantity", quantity, COPT.MAXIMIZE), ("preference", penalty, COPT.MINIMIZE), ("distance", distance, COPT.MINIMIZE)]
         if getattr(layout, "borrowed_slots", set()):
             borrowed = cp.quicksum(v for (i, s), v in x.items() if s in layout.borrowed_slots)
@@ -151,6 +151,9 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
             # 5.4严格优先：先让尽可能多的不足一箱尾板进第1层，再看其他层位偏好。
             on_floor = cp.quicksum(v for (i, s), v in x.items() if is_subbox(groups[i]) and layout.slots[s]["level"] == 1)
             objectives.insert(len(objectives) - 2, ("subbox", on_floor, COPT.MAXIMIZE))
+        if getattr(layout, "prefer_existing_tail", False):
+            append = cp.quicksum(v for (i, s), v in x.items() if groups[i]["tail"] and s in occupied)
+            objectives.insert(len(objectives) - 2, ("append", append, COPT.MAXIMIZE))
         costs = None
         if strategy["requested"] == "combined":
             costs, metadata = integer_distance_costs(layout, slot_usage, len(original_groups), deadline,
@@ -168,7 +171,7 @@ def solve(inventory, orders, capacities, layout, grades, config, *, session=None
                     timings["combined_expression_s"] += expression_seconds
                     strategy["preprocess_timings"]["combined_expression_s"] += expression_seconds
                 strategy["actual"] = "combined"
-                objectives = [o for o in objectives if o[0] in {"quantity", "project", "subbox"}] + [("combined", combined, COPT.MINIMIZE)]
+                objectives = [o for o in objectives if o[0] in {"quantity", "project", "subbox", "append"}] + [("combined", combined, COPT.MINIMIZE)]
         timings["modeling_s"] += perf_counter() - tick
         selected, stages, warnings = [], [], []
         if strategy.get("fallback_reason") and x:

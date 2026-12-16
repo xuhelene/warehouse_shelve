@@ -32,7 +32,8 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
     tail_required = sum(group["tail"] for group in groups)
     primary_empty = empty & getattr(layout, "primary_slots", empty)
     floor_empty = sum(layout.slots[s]["level"] == 1 for s in primary_empty)
-    if len(groups) > len(primary_empty) or tail_required > floor_empty:
+    prefer_existing = getattr(layout, "prefer_existing_tail", False)
+    if prefer_existing or len(groups) > len(primary_empty) or tail_required > floor_empty:
         retained = []
         required = len(groups)
         # 新混托组只能放第1层：每新建一组占用一个第1层空位，用完后不再新建混托组。
@@ -41,7 +42,7 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
             if monotonic() >= deadline:
                 raise TimeoutError("入库规划达到时间上限")
             row = group["details"][0]
-            if group["tail"] and (required > len(primary_empty) or tail_required > floor_empty):
+            if group["tail"] and (prefer_existing or required > len(primary_empty) or tail_required > floor_empty):
                 candidates = []
                 for slot, rows in occupied.items():
                     # 追加硬约束：合法第1层货位、同货主同项目及保守摆放容量。
@@ -75,6 +76,9 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
                     retained.append(group)
                     required -= 1
                     tail_required -= 1
+                    continue
+                if required <= len(primary_empty) and tail_required <= floor_empty:
+                    retained.append(group)
                     continue
                 # 本次多个不同SKU尾板可以组托，不移动已有库存。
                 merged = False

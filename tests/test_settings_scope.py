@@ -75,7 +75,7 @@ def test_explicit_scope_before_warehouse_selection(isolated, monkeypatch):
     response = client.get('/api/settings', params=CURRENT)
     assert response.status_code == 200
     assert response.json()['slotting']['time_limit_s'] == 10
-    assert client.get('/api/business-settings', params=CURRENT).json() == {'rules': []}
+    assert client.get('/api/business-settings', params=CURRENT).json() == {'rules': [], 'prefer_existing_tail': False}
     for path in ('/api/sku-turnover', '/api/sku-turnover/settings', '/api/warehouse/locations/borrowing'):
         assert client.get(path, params=CURRENT).status_code == 200
     assert not (isolated / 'config/settings_legacy_scope.json').exists()
@@ -123,8 +123,9 @@ def test_all_apis_use_explicit_scope_and_validate_warehouse(isolated, method):
     assert client.get('/api/settings', params=CURRENT).json()['picking_path']['heuristic_algorithm'] == 'ALNS'
     assert client.request(method, '/api/settings/slotting', params=CURRENT, json=dict(threads=0)).status_code == 422
     assert client.get('/api/settings', params=CURRENT).json()['slotting']['time_limit_s'] == 31
-    assert client.request(method, '/api/business-settings', params=CURRENT, json={'rules': [shelf()]}).status_code == 200
-    assert client.get('/api/business-settings', params=other).json() == {'rules': []}
+    assert client.request(method, '/api/business-settings', params=CURRENT, json={'rules': [shelf()], 'prefer_existing_tail': True}).status_code == 200
+    assert client.get('/api/business-settings', params=CURRENT).json()['prefer_existing_tail'] is True
+    assert client.get('/api/business-settings', params=other).json() == {'rules': [], 'prefer_existing_tail': False}
     assert client.request(method, '/api/business-settings', params=CURRENT, json={'rules': [shelf('WH02')]}).status_code == 422
     response = client.post('/api/sku-turnover/update', params=CURRENT,
                            files={'file': ('orders.csv', HISTORY, 'text/csv')}, data={'end_date': '2026-11-01'})
