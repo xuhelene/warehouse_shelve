@@ -1,15 +1,17 @@
 (() => {
   'use strict';
-  const $=id=>document.querySelector('#algorithm-settings #'+id), defaults={backend:'heuristic',time_limit_s:60,threads:8,mip_gap:0.005};
+  const $=id=>document.querySelector('#algorithm-settings #'+id), defaults={backend:'heuristic',time_limit_s:60,threads:8,mip_gap:0.005,layer_weight:1};
   let current='slotting', drafts={}, saved={}, loaded=false, busy=false, persisted=false, version=0, generation=0;
   const names={slotting:'入库推荐',picking_path:'拣货路径推荐'};
   function capture(){if(loaded){const gap=drafts[current].mip_gap;
-    drafts[current]={backend:$('backend').value,time_limit_s:Number($('time-limit').value),threads:Number($('threads').value),
+    drafts[current]={backend:$('backend').value,time_limit_s:Number($('time-limit').value),threads:Number($('threads').value),layer_weight:Number($('layer-weight').value),
       mip_gap:current==='slotting'&&Number($('gap').value)!==Number((gap*100).toFixed(8))?Number($('gap').value)/100:gap,
       ...(current==='picking_path'?{heuristic_algorithm:$('heuristic-algorithm').value}: {})};}}
   function same(a,b){return [...new Set([...Object.keys(a||{}),...Object.keys(b||{})])].every(key=>a?.[key]===b?.[key]);}
   function changed(){return !same(drafts[current],saved[current]);}
   function support(){
+    const slider=$('layer-weight');slider.disabled=!loaded||busy;$('layer-weight-value').textContent=slider.value;
+    slider.setAttribute('style','--distance-progress:'+((Number(slider.value)-1)/9*100)+'%');
     const backend=$('backend').value, picking=current==='picking_path', heuristic=picking&&backend==='heuristic';
     $('threads-field').hidden=heuristic;$('threads').disabled=heuristic;
     $('heuristic-algorithm-field').hidden=!heuristic;$('heuristic-algorithm').disabled=!heuristic;
@@ -41,6 +43,7 @@
   }
   function render(){
     const value=drafts[current];$('module-title').textContent=names[current];$('save').textContent=current==='slotting'?'保存入库配置':'保存拣货配置';
+    $('layer-weight').value=value.layer_weight;
     $('heuristic-algorithm').value=value.heuristic_algorithm||'VNS';$('backend').value=value.backend;$('time-limit').value=value.time_limit_s;$('threads').value=value.threads;$('gap').value=Number((value.mip_gap*100).toFixed(8));
     document.querySelectorAll('[role=tab]').forEach(tab=>{const active=tab.dataset.module===current;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;if(active)$('panel').setAttribute('aria-labelledby',tab.id);});
     $('algorithm-status').textContent=persisted?'已读取后端配置 · 版本 '+version+'；立体库启发式已接入规划。':'当前显示初始值，尚未保存到后端。';support();

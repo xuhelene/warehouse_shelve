@@ -86,6 +86,34 @@ def test_ortools_plan_is_saved_and_retrievable(tmp_path, monkeypatch):
     assert service.read_run(result["run_id"]) == result
 
 
+def test_production_ortools_roundoff_guard_is_saved(tmp_path, monkeypatch):
+    from math import ulp
+    from solvers import warehouse_outbound_ortools as backend
+
+    monkeypatch.setattr(service, "runtime_path", lambda name: tmp_path / name)
+    original_route = backend._route
+
+    def roundoff(*args, **kwargs):
+        route = original_route(*args, **kwargs)
+        route["distance"] += ulp(route["distance"])
+        return route
+
+    monkeypatch.setattr(backend, "_route", roundoff)
+    # 同一货位两种SKU只有同一条最短路线，隔离真实路线改善与舍入差异。
+    case = deepcopy(scenarios()[0])
+    case.update(inventory=[row(qty=1), row("B", 1)], orders=[row(qty=1), row("B", 1)], storeBatchFlag=1)
+    case = scoped(case)
+    result = service.plan("picking_path", case, settings={"picking_path":
+                          dict(backend="ortools", time_limit_s=10, threads=1)})
+    assert result["status"] == "feasible", result
+    assert result["solver_stages"]
+    for stage in result["solver_stages"]:
+        assert stage["status"] == "OPTIMAL"
+        assert not stage["used_baseline"]
+        assert 0 < stage["distance_delta"] <= stage["distance_tolerance"]
+    assert service.read_run(result["run_id"]) == result
+
+
 def test_platform_refreshes_both_snapshot_and_capacity(client, monkeypatch):
     snapshots = iter([[row(qty=10)], [row(qty=1)]])
     units = dict(主单位="瓶", 转换前单位1="瓶", 转换比="1", 转换后单位1="箱")

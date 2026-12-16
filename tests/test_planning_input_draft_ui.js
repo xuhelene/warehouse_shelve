@@ -18,7 +18,7 @@ function page(apiBase, store, sessionStorage, backend = 'heuristic', project = '
   const elements = new Map(), events = {}, plans = [], previews = [];
   const get = id => {
     if (!elements.has(id)) elements.set(id, {
-      value: ({org: '12', warehouse: 'WH01', erp: project, 'layer-weight': '1'})[id] || '',
+      value: ({org: '12', warehouse: 'WH01', erp: project})[id] || '',
       checked: apiBase.includes('picking'), disabled: true, textContent: '', children: [],
       setAttribute() {}, click() {}, showModal() { this.open = true; }, close() {},
       append(...items) { this.children.push(...items); },
@@ -62,6 +62,7 @@ function page(apiBase, store, sessionStorage, backend = 'heuristic', project = '
       }
       if (url.includes('/settings')) assert.equal(options?.cache, 'no-store', '后退时不能读取缓存的算法设置');
       if (url.includes('/settings')) result = {slotting: {backend}, picking_path: {backend, heuristic_algorithm: 'ALNS'}};
+      else if (url.includes('/locations/borrowing?')) result = {enabled:false,ranges:[],locations:[]};
       else if (url.endsWith('/locations')) result = {rows: []};
       else if (url.endsWith('/plan')) {
         plans.push(JSON.parse(options.body));
@@ -97,6 +98,7 @@ function page(apiBase, store, sessionStorage, backend = 'heuristic', project = '
     await first.upload('specs', {data: specs});
     await first.get('plan').onclick();
     const original = first.plans[0];
+    assert(!Object.hasOwn(original, 'layer_weight'), '规划使用后端保存的距离偏好');
     first.failUploads();
     await first.upload('orders', {name: 'invalid.csv'});
     assert(first.get('orders-status').textContent.includes('保留上次有效数据'));

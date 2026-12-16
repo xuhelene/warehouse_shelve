@@ -190,6 +190,8 @@ def download_result_excel(run_id: str):
               ("base_quantity", "主单位数量"), ("base_unit", "主单位"), ("boxes", "箱数"),
               ("tail", "尾板"), ("mixed", "混托"), ("appended", "追加"),
               ("grade", "周转等级"), ("trip", "送出口趟次"), ("project_name", "项目")]
+    if result["operation"] == "picking_path":
+        fields = [(key, label) for key, label in fields if key != "grade"]
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "入库分配明细" if result["operation"] == "slotting" else "出库拣货明细"
@@ -300,13 +302,14 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
     folder = (output_root or runtime_path("results/warehouse")) / run_id
     folder.mkdir(parents=True)
     request = deepcopy(payload)
+    request["layer_weight"] = payload.get("layer_weight", config.get("layer_weight", 1))
     request.update(operation=operation, settings=settings, settings_scope=current_scope(), effective_solver_config=config)
     (folder / "input.json").write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
     result = dict(run_id=run_id, operation=operation, status="failed", backend=config["backend"],
                   settings_scope=current_scope(),
                   settings=settings, source=payload.get("source", "file_snapshot"), started_at=datetime.now(timezone.utc).isoformat(),
                   effective_solver_config=config,
-                  shortages=[], unassigned=[], warnings=[], layer_weight=payload.get("layer_weight", 1))
+                  shortages=[], unassigned=[], warnings=[], layer_weight=request["layer_weight"])
     try:
         if config["backend"] not in {"heuristic", "copt", "ortools"}:
             raise ValueError("立体库规划支持启发式、COPT和OR-Tools，请在算法设置中选择后重试")
@@ -321,7 +324,7 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
             (folder / "input.json").write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
         elif source != "file_snapshot":
             raise ValueError("未知数据来源")
-        weight = float(number(payload.get("layer_weight", 1), "层间距离权重"))
+        weight = float(number(request["layer_weight"], "层间距离权重"))
         if not math.isfinite(weight):
             raise ValueError("层间距离权重数值过大")
         layout = WarehouseLayout(weight)

@@ -1,0 +1,85 @@
+{
+  "verified_on": "2026-12-15",
+  "scope": "Historical inbound phase 5 only; not a current performance guarantee",
+  "modes": {
+    "sequential": {
+      "source_files": [
+        {
+          "name": "summary_sequential.json",
+          "sha256": "0beda2d4f22ba5eb97fe18c6824ef314aca8dcd95b6d066fdf0d7e888b87baad"
+        },
+        {
+          "name": "runs_sequential.json",
+          "sha256": "6d507fc40c64a31cf60a764d314ffd6873c374c2edb53f1fee1e578eaa1d5282"
+        }
+      ],
+      "runs": 45,
+      "passed": 39,
+      "failed": 6,
+      "optimal_runs": 39,
+      "mean_seconds": 0.30222559538789284,
+      "amortized_seconds": 0.3022456701176289,
+      "median_seconds": 0.18459363467991352,
+      "p95_seconds": 0.7881790436804295,
+      "geometry_mean_seconds": 0.0
+    },
+    "combined_off": {
+      "source_files": [
+        {
+          "name": "summary_combined_off.json",
+          "sha256": "123cee4b339189f61bd98769959985c3534733b522d68a3109d7aa21ab34c654"
+        },
+        {
+          "name": "runs_combined_off.json",
+          "sha256": "4662cf46066b035645d485ec97942e2919f16e95d0c7d86bd35e6867288a877e"
+        }
+      ],
+      "runs": 45,
+      "passed": 39,
+      "failed": 6,
+      "optimal_runs": 39,
+      "mean_seconds": 0.2856992337470635,
+      "amortized_seconds": 0.28574601498742896,
+      "median_seconds": 0.20833803340792656,
+      "p95_seconds": 0.4477568045258522,
+      "geometry_mean_seconds": 0.05791460646268649
+    },
+    "combined_batch": {
+      "source_files": [
+        {
+          "name": "summary_combined_batch.json",
+          "sha256": "41f3a700ed47176be47c68a9ab3a49258aa9416e223a0206cdbb73bc896cd74c"
+        },
+        {
+          "name": "runs_combined_batch.json",
+          "sha256": "1df90a386c2eccfde1be9cf3997ece61d52504054d3bca87734a997424f470da"
+        }
+      ],
+      "runs": 45,
+      "passed": 39,
+      "failed": 6,
+      "optimal_runs": 39,
+      "mean_seconds": 0.23069413450474924,
+      "amortized_seconds": 0.23071464256216317,
+      "median_seconds": 0.1511175837367773,
+      "p95_seconds": 0.39990087784826756,
+      "geometry_mean_seconds": 0.001975724282555091
+    }
+  },
+  "pair_checks": [
+    {
+      "left": "sequential",
+      "right": "combined_off",
+      "comparable_runs": 39,
+      "objective_mismatches": 0,
+      "distance_absolute_tolerance": 1e-07
+    },
+    {
+      "left": "sequential",
+      "right": "combined_batch",
+      "comparable_runs": 39,
+      "objective_mismatches": 0,
+      "distance_absolute_tolerance": 1e-07
+    }
+  ]
+}

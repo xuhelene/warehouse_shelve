@@ -17,3 +17,4 @@
 @media(min-width:741px){.slotting-page .layout{flex:none}.slotting-page .layout iframe{flex:none;height:auto;aspect-ratio:3.3;min-height:220px;max-height:380px}}
 .warehouse-config{display:flex;flex-wrap:wrap;gap:10px 20px}.warehouse-config label{display:flex;align-items:center}.slotting-page .warehouse-config select{min-width:100px;max-width:260px}#warehouse-config-status{font-size:12px;color:#53667e;margin:8px 0 0}
 .slotting-page #message{white-space:pre-line}
+#borrowing-legend{gap:16px}#borrowing-legend[hidden]{display:none}.legend-borrowable{border:2px solid #d69a45;background:#fff3df}.legend-context{border:1px solid #d4dce7;background:#edf0f4}

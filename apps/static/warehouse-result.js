@@ -18,10 +18,15 @@
       const stages=data.solver_stages||[];
       const legacyOptimal=data.solver_method==='min_cost_flow'&&stages.length===3&&stages.every(stage=>stage.status===0&&stage.mip_gap===0);
       const optimality=data.optimality||(legacyOptimal?'optimal':data.backend==='heuristic'?'not_proven':'unknown');
-      statusLabel+='（'+({optimal:'已证明最优',not_proven:'未证明最优',unknown:'最优性未知'}[optimality]||'最优性未知')+'）';
+      if(optimality!=='not_proven')statusLabel+='（'+({optimal:'已证明最优',unknown:'最优性未知'}[optimality]||'最优性未知')+'）';
     }
     $('meta').textContent='状态：'+statusLabel;
-    $('warnings').textContent=(data.warnings||[]).filter(warning=>warning!=='启发式为单线程；threads及mip_gap不生效，结果不保证全局最优。'&&!/未采用偏好层，按上架量及距离目标分配|偏好层不足，按距离退让/.test(warning)).join('\n');
+    const warnings=(data.warnings||[]).filter(warning=>warning!=='启发式为单线程；threads及mip_gap不生效，结果不保证全局最优。'&&!/未采用偏好层，按上架量及距离目标分配|偏好层不足，按距离退让/.test(warning));
+    const inventoryWarning=warning=>/^现存混托货位|^货位.+已有库存超过单托容量/.test(warning);
+    const otherWarnings=warnings.filter(inventoryWarning);
+    $('warnings').textContent=warnings.filter(warning=>!inventoryWarning(warning)).join('\n');
+    $('warnings').hidden=!$('warnings').textContent;
+    $('other-warnings').textContent=otherWarnings.join('\n');$('other-card').hidden=!otherWarnings.length;
     $('download').textContent='下载 Excel 表格';$('download').href='/whshelve/api/warehouse/runs/'+run+'/excel';$('download').download=run+'.xlsx';
     const details=[...(data.assignments||data.pick_summary||data.picks||[])];
     const outbound=data.operation==='picking_path';

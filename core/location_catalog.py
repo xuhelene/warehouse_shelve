@@ -62,10 +62,17 @@ def parse_catalog(content):
         if not warehouse or not project or not re.fullmatch(r"\d+-\d+-C-\d+-\d+-\d+", code):
             raise ValueError(f"第{index + 3}行：仓库、项目或货位编号无效")
         if code not in slots:
-            raise ValueError(f"第{index + 3}行：货位属于通道或超出当前布局")
+            raise ValueError(f"第{index + 3}行：货位{code}属于通道或超出当前布局")
         rows.append(dict(record, slot_id=slots[code]))
     if not rows:
         raise ValueError("货位表没有数据")
+    for warehouse in sorted({row["warehouse_code"] for row in rows}):
+        imported = {row["location_code"] for row in rows if row["warehouse_code"] == warehouse}
+        missing = slots.keys() - imported
+        if missing:
+            examples = "、".join(sorted(missing)[:10]) + ("等" if len(missing) > 10 else "")
+            raise ValueError(f"仓库{warehouse}的正常货位与当前布局不一致：布局{len(slots)}个，导入{len(imported)}个，"
+                             f"缺少{len(missing)}个正常货位：{examples}。请上传包含全部正常货位的完整货架表。")
     return _with_defaults(dict(version=1, rows=rows, special_locations=specials))
 
 

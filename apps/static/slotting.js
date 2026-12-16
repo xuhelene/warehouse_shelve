@@ -1,17 +1,38 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id), state = {inventory:null, orders:null, specs:null, result:null};
-  let busy=false, restoring=true, locationRows=[];
+  let busy=false, restoring=true, locationRows=[], borrowableLocations=[], borrowingRequest=0, borrowingError='';
   const fullCode=id=>{const m=/^C(\d+)-(\d+)-(\d+)$/.exec(id);return m?'01406-03-C-'+m[1].padStart(2,'0')+'-'+m[3].padStart(2,'0')+'-'+m[2].padStart(3,'0'):id;};
   function visibleLocations(){
     const selection=window.warehouseConfigScope;
     const sameProject=row=>!selection||selection.project_code==='ALL'||projectCode(selection,row.project_name)===selection.project_code;
     const borrowed=new Set([...(state.inventory?.rows||[]).filter(row=>sameProject(row)&&Number(row.base_quantity)>0),
       ...(state.result?.assignments||state.result?.picks||[])].map(row=>row.slot_id));
-    return locationRows.filter(row=>(!selection||row.warehouse_code===selection.warehouse_code)&&(sameProject(row)||borrowed.has(row.slot_id)));
+    const allowed=new Set(borrowableLocations.map(row=>row.slot_id));
+    return locationRows.filter(row=>(!selection||row.warehouse_code===selection.warehouse_code)&&(sameProject(row)||borrowed.has(row.slot_id)||allowed.has(row.slot_id)));
   }
   // 项目编码以仓库配置下拉框为准（后端 project_scope），这里不再单独维护映射。
   function projectCode(scope,name){return scope?.project_codes?.[name]??name;}
+  function syncProjectSlots(preview){
+    if(!preview||!locationRows.length)return;
+    const scope=selectedScope(),locations=locationRows.filter(row=>!scope||row.warehouse_code===scope.warehouse_code);
+    const own=locations.filter(row=>!scope||scope.project_code==='ALL'||projectCode(scope,row.project_name)===scope.project_code);
+    preview.setProjectSlots?.([...visibleLocations().map(row=>row.slot_id),'E001'],{own:[...own.map(row=>row.slot_id),'E001'],borrowable:borrowableLocations.map(row=>row.slot_id),locations});
+    if($('borrowing-legend'))$('borrowing-legend').hidden=!borrowableLocations.length;
+  }
+  async function loadBorrowing(){
+    const requestId=++borrowingRequest,scope=selectedScope();borrowableLocations=[];borrowingError='';
+    if(state.result)syncProjectSlots(frame.contentWindow?.warehousePreview);else syncLayout();
+    if(!scope||scope.project_code==='ALL')return;
+    try{
+      const {org_code,warehouse_code,project_code}=scope;
+      const response=await fetch('/whshelve/api/warehouse/locations/borrowing?'+new URLSearchParams({org_code,warehouse_code,project_code}),{cache:'no-store'});
+      const data=await readResponse(response);if(requestId!==borrowingRequest)return;
+      borrowableLocations=data.enabled?(data.locations||[]).filter(info=>(data.ranges||[]).some(range=>
+        ['rack','column','level'].every(key=>{const value=key==='rack'?Number(info.rack.slice(1)):info[key];return range[key+'_start']<=value&&value<=range[key+'_end'];}))):[];
+      if(state.result)syncProjectSlots(frame.contentWindow?.warehousePreview);else syncLayout();
+    }catch(error){if(requestId===borrowingRequest){borrowingError='可借用范围读取失败：'+error.message;$('layout-status').textContent=borrowingError;}}
+  }
   fetch('/whshelve/api/warehouse/locations').then(r=>{if(!r.ok)throw Error('货位主数据加载失败');return r.json();}).then(data=>{locationRows=data.rows;syncLayout();}).catch(e=>{$('layout-status').textContent=e.message;});
   function ready(){ $('plan').disabled=busy||restoring||!state.inventory||!state.orders||!selectedScope(); }
   function invalidate(){state.result=null;const tools=document.querySelector('.route-tools');if(tools)tools.hidden=true;$('result').disabled=true;ready();}
@@ -29,7 +50,7 @@
     const preview = frame.contentWindow?.warehousePreview;
     if (!preview) return;
     const locations=visibleLocations();
-    if(locationRows.length)preview.setProjectSlots?.([...locations.map(r=>r.slot_id),'E001']);
+    syncProjectSlots(preview);
     const groups = new Map();
     (state.inventory?.rows || []).filter(row => (row.slot_id||row.location_code==='E001') && row.location_code!=='WH0302djhw' && row.slot_id!=='WH0302djhw' && Number(row.base_quantity)>0).forEach(row=>{
       const slot=row.location_code==='E001'?'E001':row.slot_id;
@@ -44,9 +65,9 @@
     preview.setData({inventory,targets:[],paths:[],mode:'inventory'});
     const visible=new Set(locations.map(r=>r.slot_id));
     const blocked=(state.inventory?.rows||[]).filter(row=>row.location_code==='WH0302djhw'||row.slot_id==='WH0302djhw').length;
-    $('layout-status').textContent = locations.length+' 个当前项目正常货位 · '+new Set(inventory.filter(row=>visible.has(row.slot_id)).map(row=>row.slot_id)).size+' 个已占货位 · E001临时库存 '+(state.inventory?.staging_count || 0)+' 条 · 不动库存 '+blocked+' 条';
+    $('layout-status').textContent = locations.length+' 个显示货位'+(borrowableLocations.length?'（含 '+borrowableLocations.length+' 个可借用货位）':'')+' · '+new Set(inventory.filter(row=>visible.has(row.slot_id)).map(row=>row.slot_id)).size+' 个已占货位 · E001临时库存 '+(state.inventory?.staging_count || 0)+' 条 · 不动库存 '+blocked+' 条'+(borrowingError?' · '+borrowingError:'');
   }
-  $('warehouse').onchange = () => {frame.src='/whshelve/warehouse-preview?embedded=1&v=20261123-front';};
+  $('warehouse').onchange = () => {frame.src='/whshelve/warehouse-preview?embedded=1&v=20261215-borrowing-ui';};
   frame.onload = () => {
     syncLayout();
     if(!frame.contentWindow?.warehousePreview){$('layout-status').textContent=frame.contentDocument?.getElementById('error')?.textContent||'货架布局未能加载，请刷新页面重试。';return;}
@@ -100,10 +121,11 @@
       $('message').textContent=selectedScope()?'请先选择具体项目，或加载单个项目订单后再进入设置。':'仓库配置尚未加载或保存完成，请稍后再进入设置。';
     }
   };
-  if(typeof window!=='undefined')window.addEventListener('warehouse-config-loading',invalidate);
-  if(typeof window!=='undefined')window.addEventListener('warehouse-config-saved',()=>{showAlgorithm();invalidate();syncLayout();});
+  if(typeof window!=='undefined')window.addEventListener('warehouse-config-loading',()=>{++borrowingRequest;borrowableLocations=[];invalidate();syncLayout();});
+  if(typeof window!=='undefined')window.addEventListener('warehouse-config-saved',()=>{showAlgorithm();invalidate();loadBorrowing();});
   showAlgorithm();
   $('warehouse').onchange();
+  if(typeof window!=='undefined')loadBorrowing();
   async function load(kind, file, button) {
     const status = $(kind+'-status');
     status.textContent='正在加载…'; if(button)button.disabled=true;
@@ -136,7 +158,7 @@
     }catch(error){$('specs-status').textContent=error.message;}
     event.target.value='';
   };
-  $('batch').onchange=invalidate;$('layer-weight').oninput=invalidate;
+  $('batch').onchange=invalidate;
   $('plan').onclick=async()=>{
     if(busy)return;busy=true;invalidate();
     document.querySelectorAll('input,select,[data-sample]').forEach(el=>el.disabled=true);
@@ -146,7 +168,7 @@
       if(!orders.length)throw new Error('所选项目没有可规划订单');
       if(!planningScope())throw new Error('订单包含多个项目，请先选择项目后分别规划');
       const payload={inventory:state.inventory.rows,orders,
-        storeBatchFlag:$('batch').checked?1:0,layer_weight:Number($('layer-weight').value)};
+        storeBatchFlag:$('batch').checked?1:0};
       payload.settings_scope=planningScope();
       if(!payload.settings_scope)throw new Error('仓库配置尚未加载或保存完成，请等待配置成功后重试');
       if(state.specs)payload.specs=state.specs.rows;
@@ -159,7 +181,7 @@
       if(data.status!=='failed'){
         const targets=[...new Set((data.assignments||data.picks||[]).map(row=>row.slot_id))];
         const preview=frame.contentWindow?.warehousePreview;
-        preview?.setProjectSlots?.([...visibleLocations().map(row=>row.slot_id),'E001']);
+        syncProjectSlots(preview);
         // 将米制求解节点映射到示意图；保留前通道、贯通通道与列中心的对应关系。
         const mapPoint=p=>({x:-4.2+(p.x+3.4375)*4.8/5.75,
           y:p.y<=-1.75?(p.y+3.5)/1.75:p.y<.575?1+(p.y+1.75)*1.5/2.325:2+p.y/1.15});
@@ -221,6 +243,6 @@
     finally{restoring=false;ready();}
   })();
   if(typeof window!=='undefined')window.addEventListener('pageshow',event=>{
-    if(event.persisted){showAlgorithm();invalidate();syncLayout();}
+    if(event.persisted){showAlgorithm();invalidate();loadBorrowing();}
   });
 })();

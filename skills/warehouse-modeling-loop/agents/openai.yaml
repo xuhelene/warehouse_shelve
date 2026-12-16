@@ -1,0 +1,4 @@
+interface:
+  display_name: "仓储建模与性能验证闭环"
+  short_description: "仓储优化模型的正确性验证、瓶颈定位、受控对比实验与经验维护闭环"
+  default_prompt: "请使用 $warehouse-modeling-loop，按当前业务目标执行建模、测试、性能对比和回归，并沉淀本次经验。"

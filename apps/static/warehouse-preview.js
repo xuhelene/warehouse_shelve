@@ -5,11 +5,11 @@
   const colors = {empty:0xd5e1eb,stock:0x488dcc,inbound:0x29bc88,outbound:0x29bc88,selected:0xe658ae};
   const el = id => document.getElementById(id);
   const point = p => new THREE.Vector3(p.x,p.z || 0,p.y);
-  const slots = new Map(), labels = [], targetMarkers = [];
+  const slots = new Map(), labels = [], targetMarkers = [], borrowingMarkers = [], borrowingOutlines = new Map();
   let fitTop = true;
   let fitFront = false;
   let data = {inventory:[],targets:[],paths:[],mode:'inventory'}, selected = null, rack = '', routeIndex = -1;
-  let projectSlots = null;
+  let projectSlots = null, ownProjectSlots = null, borrowableSlots = new Set();
   const fullCode=id=>{const m=/^C(\d+)-(\d+)-(\d+)$/.exec(id);return m?'01406-03-C-'+m[1].padStart(2,'0')+'-'+m[3].padStart(2,'0')+'-'+m[2].padStart(3,'0'):id;};
   let scene, camera, perspectiveCamera, topCamera, frontCamera, renderer, controls, routeGroup, originMarker;
   const displayQuantity=(value,unit)=>{
@@ -37,13 +37,22 @@
   }
   function showSlotPopup(event, ids=[selected]) {
     const popup=el('slot-popup'),content=el('slot-popup-content');
+    const scrollLeft=content.firstElementChild?.className==='target-slot-choices'?content.firstElementChild.scrollLeft:0;
     content.replaceChildren();
-    if(ids.length>1)ids.forEach(id=>{
-      const button=document.createElement('button');button.className='target-slot-choice';button.textContent=fullCode(id);
-      button.onclick=()=>{selected=id;refresh();showSlotPopup(event,ids);};content.append(button);
-    });
+    if(ids.length>1){
+      const choices=document.createElement('div');choices.className='target-slot-choices';choices.setAttribute('role','group');choices.setAttribute('aria-label','货位切换');
+      ids.forEach(id=>{
+        const button=document.createElement('button');button.className='target-slot-choice';button.textContent=fullCode(id).replace(/^01406-03-/,'');button.title=fullCode(id);
+        button.setAttribute('aria-pressed',String(id===selected));
+        button.onclick=()=>{selected=id;refresh();showSlotPopup(event,ids);};choices.append(button);
+      });
+      content.append(choices);choices.scrollLeft=scrollLeft;
+    }
     const title=document.createElement('strong');title.textContent='货位号：'+fullCode(selected);content.append(title);
     const project=document.createElement('div');project.textContent=selected==='E001'?'临时货位：正常货位不足时补足，库存按项目隔离':'所属项目：'+(slots.get(selected)?.userData.project_name||'未维护');content.append(project);
+    if(ownProjectSlots&&!ownProjectSlots.has(selected)){
+      const badge=document.createElement('div');badge.className='slot-borrowing-label';badge.textContent=borrowableSlots.has(selected)?'可借用货位':'已借用货位';content.append(badge);
+    }
     const rows=(data.targetDetails||[]).filter(row=>row.slot_id===selected);
     const remaining=data.inventory.find(row=>row.slot_id===selected);
     const quantityLabel=data.mode==='inbound'?'本次入库数量':'本次拣货数量';
@@ -128,15 +137,55 @@
     const inventory=new Map(data.inventory.map(item=>[item.slot_id,item]));
     const targets=new Set(data.targets);
     const projectRacks=new Set([...slots].filter(([id])=>!projectSlots||projectSlots.has(id)).map(([,mesh])=>mesh.userData.rack));
+    const ownRacks=new Set([...slots].filter(([id])=>!ownProjectSlots||ownProjectSlots.has(id)).map(([,mesh])=>mesh.userData.rack));
     for (const [id,mesh] of slots) {
       const state=id===selected?'selected':targets.has(id)?data.mode:inventory.has(id)?'stock':'empty';
-      mesh.material.color.setHex(colors[state]);
-      mesh.visible=mesh.userData.level<=Number(el('level').value)&&(!rack||mesh.userData.rack===rack)&&(!projectSlots||projectSlots.has(mesh.userData.slot_id));
-      mesh.material.opacity=state==='empty'?.22:.92;
+      const contextOnly=projectSlots&&!projectSlots.has(id),borrowable=borrowableSlots.has(id);
+      mesh.material.color.setHex(contextOnly?0x9cacc1:borrowable&&state==='empty'?0xf0bc70:colors[state]);
+      mesh.visible=mesh.userData.level<=Number(el('level').value)&&(!rack||mesh.userData.rack===rack)&&projectRacks.has(mesh.userData.rack);
+      mesh.material.opacity=contextOnly?.18:state==='empty'?(borrowable?.16:.22):.92;
+      mesh.material.depthWrite=!contextOnly;
+      if((borrowable||contextOnly)&&!borrowingOutlines.has(id)){
+        const outline=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),new THREE.LineBasicMaterial({color:0xd69a45,transparent:true,opacity:.85,depthWrite:false}));
+        mesh.add(outline);borrowingOutlines.set(id,outline);
+      }
+      if(borrowingOutlines.has(id)){
+        const outline=borrowingOutlines.get(id);outline.visible=borrowable||contextOnly;
+        outline.material.color.setHex(borrowable?0xd69a45:0xaab8ca);outline.material.opacity=borrowable?.85:.4;
+      }
     }
     scene.children.forEach(mesh=>{
-      if(mesh.userData.rack&&!mesh.userData.slot_id)mesh.visible=projectRacks.has(mesh.userData.rack)&&(!rack||mesh.userData.rack===rack)&&(!mesh.userData.level||mesh.userData.level<=Number(el('level').value));
+      if(mesh.userData.rack&&!mesh.userData.slot_id){
+        mesh.visible=projectRacks.has(mesh.userData.rack)&&(!rack||mesh.userData.rack===rack)&&(!mesh.userData.level||mesh.userData.level<=Number(el('level').value));
+        if(mesh.material){
+          const own=ownRacks.has(mesh.userData.rack);mesh.userData.originalOpacity??=mesh.material.opacity;
+          mesh.material.transparent=true;mesh.material.opacity=own?mesh.userData.originalOpacity:mesh.isSprite?.7:.22;
+          if(!mesh.isSprite)mesh.material.depthWrite=own;
+          if(mesh.material.color&&!mesh.isSprite){mesh.userData.originalColor??=mesh.material.color.getHex();mesh.material.color.setHex(own?mesh.userData.originalColor:0x9cacc1);}
+        }
+      }
     });
+    borrowingMarkers.forEach(marker=>marker.element.remove());borrowingMarkers.length=0;
+    const borrowColumns=new Map();
+    for(const id of borrowableSlots){
+      const mesh=slots.get(id);if(!mesh?.visible)continue;
+      const key=id.slice(0,id.lastIndexOf('-'));if(!borrowColumns.has(key))borrowColumns.set(key,[]);borrowColumns.get(key).push(id);
+    }
+    const borrowGroups=[];
+    for(const [key,ids] of [...borrowColumns].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true}))){
+      ids.sort((a,b)=>slots.get(a).userData.level-slots.get(b).userData.level);
+      const [rackName,column]=key.split('-'),levels=ids.map(id=>slots.get(id).userData.level),previous=borrowGroups[borrowGroups.length-1];
+      if(previous&&previous.rack===rackName&&previous.end+1===Number(column)&&previous.levels.join()===levels.join()){previous.end=Number(column);previous.ids.push(...ids);}
+      else borrowGroups.push({rack:rackName,start:Number(column),end:Number(column),levels,ids:[...ids]});
+    }
+    for(const group of borrowGroups){
+      const levels=group.levels,levelText=levels.length>1&&levels[levels.length-1]-levels[0]+1===levels.length?levels[0]+'—'+levels[levels.length-1]:levels.join('、');
+      const element=document.createElement('button');element.className='borrowing-marker';element.textContent='可借 · '+levelText+'层';
+      element.title=group.rack+' · '+group.start+(group.end!==group.start?'—'+group.end:'')+'列 · '+levelText+'层可借用';element.setAttribute('aria-label',element.title);
+      element.onclick=event=>{selected=group.ids[0];refresh();showSlotPopup(event,group.ids);};el('canvas').parentElement.append(element);
+      const a=slots.get(group.ids[0]).userData.coordinate,b=slots.get(group.ids[group.ids.length-1]).userData.coordinate;
+      borrowingMarkers.push({element,position:point({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:Number(el('level').value)+.2})});
+    }
     if(selected) {
       const item=inventory.get(selected),target=targets.has(selected);
       el('detail').textContent=fullCode(selected)+'\n状态：'+(target?(data.mode==='inbound'?'待入库':'待出库'):item?'有库存':'空货位')+
@@ -266,7 +315,7 @@
         const s=item.size;
         object=box(s.width,s.height,s.depth,p.x,p.y,p.z,item.color,item.opacity??1);
       } else if(item.type==='label') {
-        object=label(item.text,p.x,p.y,p.z,item.scale);
+        object=label(item.text==='其他项目货架'?'货架区域':item.text,p.x,p.y,p.z,item.scale);
         if(item.center)object.center.set(...item.center);
       } else if(item.type==='arrow') {
         object=new THREE.ArrowHelper(point(item.direction),point(p),item.length,item.color,item.head_length,item.head_width);
@@ -297,6 +346,10 @@
       el('target-leaders').style.height=host.clientHeight+'px';
       el('target-leaders').setAttribute('viewBox','0 0 '+host.clientWidth+' '+host.clientHeight);
       const screen=p=>{const v=p.clone().project(camera);return {x:(v.x+1)*host.clientWidth/2,y:(1-v.y)*host.clientHeight/2,z:v.z};};
+      for(const marker of borrowingMarkers){
+        const p=screen(marker.position);marker.element.hidden=camera!==topCamera||p.z < -1||p.z > 1||p.x<0||p.x>host.clientWidth||p.y<0||p.y>host.clientHeight;
+        Object.assign(marker.element.style,{left:p.x+'px',top:p.y+'px'});
+      }
       for(const marker of targetMarkers) {
         const p=screen(marker.position);
         marker.element.hidden=p.z < -1||p.z > 1||p.x<0||p.x>host.clientWidth||p.y<0||p.y>host.clientHeight;
@@ -317,7 +370,7 @@
     renderer.domElement.addEventListener('pointerup',event=>{
       if(!down||Math.hypot(event.clientX-down.x,event.clientY-down.y)>5)return;
       const rect=renderer.domElement.getBoundingClientRect();mouse.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
-      ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(Array.from(slots.values()).filter(mesh=>mesh.visible))[0];
+      ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(Array.from(slots.values()).filter(mesh=>mesh.visible&&(!projectSlots||projectSlots.has(mesh.userData.slot_id))))[0];
       if(hit){selected=hit.object.userData.slot_id;el('slotId').value=fullCode(selected);refresh();showSlotPopup(event);}
       else el('slot-popup').hidden=true;
     });
@@ -336,6 +389,6 @@
       if(!Number.isFinite(x)||!Number.isFinite(y)||x < -5.4||x>3||y<0||y>=2){el('detail').textContent='起点范围：X 为 -5.4 到 3，Y 为 0 到小于 2。';return;}
       config.origin={x,y,z:0};originMarker.position.copy(point({x,y,z:.2}));demo(el('mode').value);
     };
-    window.warehousePreview={config,setData,setProjectSlots:ids=>{projectSlots=ids?new Set(ids):null;selected=null;el('slot-popup').hidden=true;refresh();},setRoute:index=>{routeIndex=Number(index);refresh();},setRack:value=>{rack=value;selected=null;el('slot-popup').hidden=true;el('detail').textContent='点击货位查看编号与状态。';refresh();},getSlots:()=>Array.from(slots.values()).filter(mesh=>mesh!==originMarker).map(mesh=>({...mesh.userData}))};
+    window.warehousePreview={config,setData,setProjectSlots:(ids,options={})=>{projectSlots=ids?new Set(ids):null;ownProjectSlots=options.own?new Set(options.own):projectSlots;borrowableSlots=new Set(options.borrowable||[]);for(const row of options.locations||[]){const mesh=slots.get(row.slot_id);if(mesh)mesh.userData.project_name=row.project_name;}selected=null;el('slot-popup').hidden=true;refresh();},setRoute:index=>{routeIndex=Number(index);refresh();},setRack:value=>{rack=value;selected=null;el('slot-popup').hidden=true;el('detail').textContent='点击货位查看编号与状态。';refresh();},getSlots:()=>Array.from(slots.values()).filter(mesh=>mesh!==originMarker).map(mesh=>({...mesh.userData}))};
   } catch(error) {el('error').textContent='三维预览加载失败：'+error.message;}
 })();

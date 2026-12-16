@@ -133,7 +133,11 @@ def test_turnover_filters_same_owner_sku_by_project(monkeypatch):
     assert result["outbound_rows"]==0
 
 
-def test_management_import_is_atomic(tmp_path,monkeypatch):
+@pytest.mark.parametrize("invalid_kind,error", [("file", ""), ("missing", "缺少1个正常货位"),
+    ("unknown", "超出当前布局"), ("duplicate", "重复货位"),
+    ("temporary", "缺少1个正常货位"), ("split_warehouses", "缺少1个正常货位")])
+def test_management_import_is_atomic(tmp_path,monkeypatch,invalid_kind,error):
+    from io import BytesIO
     from core import location_catalog as catalog
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -146,8 +150,27 @@ def test_management_import_is_atomic(tmp_path,monkeypatch):
     response=client.post("/api/warehouse/locations",files={"file":("货架.xlsx",content)})
     assert response.status_code==200
     before=target.read_bytes()
-    response=client.post("/api/warehouse/locations",files={"file":("bad.xlsx",b"invalid")})
+    invalid=b"invalid"
+    if invalid_kind!="file":
+        frame=pd.read_excel(BytesIO(content),header=1,dtype=str).fillna("")
+        normal=frame.index[frame["货位编号"].str.startswith("01406-03-C-")]
+        first,second=normal[:2]
+        if invalid_kind=="missing":
+            frame=frame.drop(first)
+        elif invalid_kind=="unknown":
+            frame.loc[first,"货位编号"]="01406-03-C-99-01-001"
+        elif invalid_kind=="duplicate":
+            frame.loc[second,"货位编号"]=frame.loc[first,"货位编号"]
+        elif invalid_kind=="temporary":
+            frame.loc[first,"货位类型"]="临时货位"
+        else:
+            frame.loc[first,"仓库编码"]="WH02"
+        stream=BytesIO()
+        frame.to_excel(stream,index=False,startrow=1,engine="openpyxl")
+        invalid=stream.getvalue()
+    response=client.post("/api/warehouse/locations",files={"file":("bad.xlsx",invalid)})
     assert response.status_code==422
+    assert error in response.json()["detail"]
     assert target.read_bytes()==before
 
 

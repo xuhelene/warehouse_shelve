@@ -120,6 +120,16 @@ def build_ortools_model(model, slots, boxes, limits, distance, deadline, *, prun
         model.add(load <= cap)
     # 节点0为备货区：其他节点各访问一次，所有回路必须经过0，允许多托往返。
     model.add_multiple_circuit([(i, j, arc) for (i, j), arc in arcs.items()])
+    # 托数下界：每托装载不超过托内最小容量节点k的有效容量（c_k与容量≥c_k节点箱数之和取小），
+    # 各托的k互不相同且必有一托含全局最小容量节点；取最大的有效容量累加，不排除任何可行解。
+    effective = [min(cap, sum(q for q, other in zip(boxes, limits) if other >= cap)) for cap in limits]
+    smallest = limits.index(min(limits))
+    covered, trips = effective[smallest], 1
+    for value in sorted(effective[:smallest] + effective[smallest + 1:], reverse=True):
+        if covered >= sum(boxes):
+            break
+        covered, trips = covered + value, trips + 1
+    model.add(sum(arc for (i, j), arc in arcs.items() if i == 0) >= trips)
     # 与COPT一致：最小化含出发、拣货间移动及回库卸货的完整运输距离。
     model.minimize(sum(costs))
     return arcs
