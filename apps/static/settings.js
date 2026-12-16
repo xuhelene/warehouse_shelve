@@ -13,7 +13,8 @@
     const slider=$('layer-weight');slider.disabled=!loaded||busy;$('layer-weight-value').textContent=slider.value;
     slider.setAttribute('style','--distance-progress:'+((Number(slider.value)-1)/9*100)+'%');
     const backend=$('backend').value, picking=current==='picking_path', heuristic=picking&&backend==='heuristic';
-    $('threads-field').hidden=heuristic;$('threads').disabled=heuristic;
+    // 线程数仅COPT可配置；OR-Tools入库SCIP固定单线程、出库CP-SAT固定8线程，启发式为单线程。
+    $('threads-field').hidden=backend!=='copt';$('threads').disabled=backend!=='copt';
     $('heuristic-algorithm-field').hidden=!heuristic;$('heuristic-algorithm').disabled=!heuristic;
     $('heuristic-algorithm-help').textContent=$('heuristic-algorithm').value==='ALNS'?'ALNS：可尝试复杂、较大规模场景，当前效果待验证。':'VNS：用于简单、较小规模场景。';
     $('gap-field').hidden=picking||backend==='heuristic';$('gap').disabled=$('gap-field').hidden;
@@ -23,12 +24,10 @@
     if(heuristic){
       $('time-help').textContent='选货与路径搜索共用时间上限；超时保留已有完整可行方案，不保证全局最优。';
     }else if(!picking&&backend==='ortools'){
-      $('backend-help').textContent='一托一位时使用最小费用匹配；允许混托时使用 SCIP。依次优化上架箱数、距离和层位偏好。';
-      $('threads-help').textContent='线程数和相对间隙用于 SCIP；匹配采用单线程精确求解。';
+      $('backend-help').textContent='一托一位时使用最小费用匹配；允许混托时使用 SCIP（固定单线程）。依次优化上架箱数、距离和层位偏好。';
       $('time-help').textContent='建模与求解共用时限；SCIP 超时保留已有可行解。';
     }else if(picking&&backend==='ortools'){
-      $('backend-help').textContent='使用 OR-Tools CP-SAT 联合优化分托和托内路径，最小化完整出库距离。';
-      $('threads-help').textContent='OR-Tools 使用配置线程数。';
+      $('backend-help').textContent='使用 OR-Tools CP-SAT（固定8线程）联合优化分托和托内路径，最小化完整出库距离。';
       $('time-help').textContent='选货、建模和求解共用时间上限；若已有完整可行路径则保留。';
     }else if(picking&&backend==='copt'){
       $('threads-help').textContent='COPT使用配置线程数。';
@@ -55,7 +54,6 @@
   $('settings-form').oninput=()=>{capture();support();};$('backend').onchange=()=>{
     if(current==='picking_path'&&$('backend').value==='ortools'){
       $('time-limit').value=10;
-      $('threads').value=8;
     }
     capture();support();
   };

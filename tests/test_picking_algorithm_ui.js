@@ -38,8 +38,16 @@ const vm = require('vm');
   assert.equal(get('heuristic-algorithm-field').hidden, true);
   assert.equal(get('threads-field').hidden, false);
   assert.equal(get('threads').disabled, false);
+  // 线程数仅COPT可配置；OR-Tools出入库均隐藏。
+  get('backend').value = 'ortools'; get('backend').onchange();
+  assert.equal(get('threads-field').hidden, true);
+  assert.equal(get('threads').disabled, true);
   tabs[0].onclick();
   assert.equal(get('heuristic-algorithm-field').hidden, true);
+  get('backend').value = 'ortools'; get('backend').onchange();
+  assert.equal(get('threads-field').hidden, true);
+  get('backend').value = 'copt'; get('backend').onchange();
+  assert.equal(get('threads-field').hidden, false);
   tabs[1].onclick(); get('defaults').onclick();
   assert.equal(get('heuristic-algorithm').value, 'VNS');
   console.log('Picking algorithm selection UI checks passed');

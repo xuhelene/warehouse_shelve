@@ -19,7 +19,7 @@ def owner_catalog(monkeypatch):
     monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
 
 
-def solve_case(backend, enabled, inventory, orders, slots):
+def solve_case(backend, enabled, inventory, orders, slots, threads=1):
     layout = WarehouseLayout()
     caps = {("O", s): 40 for s in "ABC"} | {("P", "A"): 40}
     stock, orders, capacities = prepare(inventory, orders, specs(caps), layout, "slotting")
@@ -33,7 +33,7 @@ def solve_case(backend, enabled, inventory, orders, slots):
         from solvers import warehouse_inbound_copt, warehouse_inbound_ortools
         solver = warehouse_inbound_ortools if backend == "ortools" else warehouse_inbound_copt
         result = solver.solve(stock, orders, capacities, layout, {},
-                              dict(time_limit_s=10, threads=1, mip_gap=0,
+                              dict(time_limit_s=10, threads=threads, mip_gap=0,
                                    copt_objectives="combined" if backend == "copt_combined" else "sequential"))
         assert result["optimality"] == "optimal"
     assert original == (stock, orders)
@@ -88,3 +88,15 @@ def test_service_uses_and_saves_preference(env, monkeypatch, backend):
     assert result["status"] == "feasible", result["message"]
     assert result["assignments"][0]["appended"]
     assert result["business_settings"]["prefer_existing_tail"] is True
+
+
+def test_ortools_ignores_threads(engine, monkeypatch):
+    """SCIP多线程并发模式会在首次同步时中断，入库OR-Tools固定单线程。"""
+    from ortools.linear_solver import pywraplp
+
+    def forbidden(*args):
+        raise AssertionError("入库OR-Tools不应启用SCIP多线程")
+    monkeypatch.setattr(pywraplp.Solver, "SetNumThreads", forbidden)
+    result = solve_case("ortools", True, [item("A", 10, "C15-1-1")], [item("B", 5)],
+                        ["C15-1-1", "C15-10-1"], threads=8)
+    assert result["assignments"][0]["appended"]

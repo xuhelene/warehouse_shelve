@@ -71,7 +71,8 @@ def solve(inventory, orders, capacities, layout, flag, config, *, prune=True, hi
             return [baseline]
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = remaining
-        solver.parameters.num_search_workers = config["threads"]
+        # 固定8线程：实测较1线程更快证明最优、路线不劣，线程数不再由设置页配置。
+        solver.parameters.num_search_workers = 8
         progress = Progress()
         status = solver.solve(model, progress)
         stage.update(solve_seconds=solver.wall_time, improvements=progress.improvements)

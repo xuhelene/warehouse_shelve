@@ -10,7 +10,7 @@ from solvers.warehouse_inbound_matching import match
 
 def solve(inventory, orders, capacities, layout, grades, config, *, use_matching=True):
     try:
-        from ortools.linear_solver import linear_solver_pb2, pywraplp
+        from ortools.linear_solver import pywraplp
     except (ImportError, OSError) as error:
         if getattr(error, "winerror", None) == 127:
             raise RuntimeError(
@@ -34,8 +34,8 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
             return result
     original_groups = groups
     groups = aggregate_groups(groups, empty, layout, config.get("aggregate_full", False), deadline)
+    # 固定单线程：SCIP 9.2.2 多线程并发模式会在首次同步时中断，只返回平凡可行解，且机会式并行更慢。
     model = pywraplp.Solver.CreateSolver("SCIP")
-    threads = config["threads"]
     if model is None:
         raise RuntimeError("OR-Tools SCIP 初始化或线程设置失败")
     x, distance = build_assignment_model(
@@ -71,19 +71,6 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
             model.Minimize(objective)
         stage_model = model
         stage_variables = x
-        if threads > 1:
-            # SCIP 并行求解后复用原实例，下一阶段可能在预求解时中断。
-            proto = linear_solver_pb2.MPModelProto()
-            model.ExportModelToProto(proto)
-            stage_model = pywraplp.Solver.CreateSolver("SCIP")
-            if (stage_model is None or stage_model.LoadModelFromProto(proto)
-                    or not stage_model.SetNumThreads(threads)):
-                if not stages:
-                    raise RuntimeError("OR-Tools SCIP 初始化或线程设置失败")
-                warnings.append("后续阶段初始化失败，保留前一阶段方案")
-                break
-            variables = stage_model.variables()
-            stage_variables = {key: variables[var.index()] for key, var in x.items()}
         if stages:
             chosen = set(selected)
             stage_model.SetHint(list(stage_variables.values()), [int(key in chosen) for key in stage_variables])
@@ -104,8 +91,6 @@ def solve(inventory, orders, capacities, layout, grades, config, *, use_matching
         selected = [key for key, var in stage_variables.items() if var.solution_value() > 0.5]
         value = stage_model.Objective().Value()
         bound = stage_model.Objective().BestBound()
-        if threads > 1:
-            del stage_variables, stage_model
         gap = abs(value - bound) / max(abs(value), 1e-10)
         stages.append(dict(name=name, status=status, objective=value, best_bound=bound, mip_gap=gap, solve_time_s=stage_seconds,
                            proven_optimal=status == model.OPTIMAL and gap <= 1e-8))
