@@ -13,6 +13,8 @@ def row(*args, **kwargs):
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    monkeypatch.setattr("core.settings_scope.read_warehouse_config",
+                        lambda: dict(orgCode="12", warehouseCode="WH01", erpId="12"))
     settings = {key: dict(backend="heuristic", time_limit_s=10, threads=8) for key in ("slotting", "picking_path")}
     monkeypatch.setattr(service, "read_settings", lambda: settings)
     monkeypatch.setattr(service, "runtime_path", lambda name: tmp_path / name)

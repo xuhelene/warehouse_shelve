@@ -254,7 +254,8 @@ def test_persistence_success_failure_and_unique_runs(tmp_path, monkeypatch):
     settings = {key: dict(backend="heuristic", time_limit_s=10, threads=8) for key in ("slotting", "picking_path")}
     specs = [dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40", **UNITS)]
     payload = dict(inventory=[dict(row(), warehouse_code="WH01", project_name="老窖城配项目")],
-                   orders=[dict(row(qty=3), warehouse_code="WH01", project_name="老窖城配项目")], specs=specs)
+                   orders=[dict(row(qty=3), warehouse_code="WH01", project_name="老窖城配项目")], specs=specs,
+                   settings_scope=dict(org_code="12", warehouse_code="WH01", project_code="12"))
     first = plan("picking_path", payload, output_root=tmp_path, settings=settings)
     second = plan("picking_path", payload, output_root=tmp_path, settings=settings)
     assert first["status"] == "feasible" and first["run_id"] != second["run_id"]

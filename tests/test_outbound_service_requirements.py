@@ -13,6 +13,7 @@ from tools.generate_outbound_test_data import row, scenarios
 
 def scoped(payload):
     """1.1：规划须指定唯一项目，且货位须属于已维护仓库。"""
+    payload["settings_scope"] = dict(org_code="12", warehouse_code="WH01", project_code="12")
     for r in payload.get("inventory", []) + payload["orders"]:
         r.update(warehouse_code="WH01", project_name="老窖城配项目")
     return payload

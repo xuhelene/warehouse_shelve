@@ -207,39 +207,56 @@ def test_new_mixed_groups_do_not_exceed_floor_one_slots(env, backend):
 
 
 @pytest.mark.parametrize("backend", INBOUND_BACKENDS)
-@pytest.mark.parametrize("stock_extra,order_extra,append", [
-    (dict(ts="2026-01-01"), dict(ts="2026-01-01T15:30:00"), True),   # 批次号为空、同一入库日期
-    (dict(ts="2025-12-01"), dict(ts="2026-01-01"), False),           # 批次号为空、入库日期不同
-    (dict(batch_no="L1"), dict(batch_no="L2"), False),               # 同日但批次号不同
-    (dict(batch_no="L1", ts="2025-12-01"), dict(batch_no="L1"), True),  # 批次号相同优先于日期
+@pytest.mark.parametrize("stock_kind", ["single", "mixed_skus", "mixed_batches"])
+@pytest.mark.parametrize("stock_extra,order_extra", [
+    (dict(ts="2026-01-01"), dict(ts="2026-01-01T15:30:00")),
+    (dict(ts="2025-12-01"), dict(ts="2026-01-01")),
+    (dict(batch_no="L1"), dict(batch_no="L2")),
+    (dict(batch_no="L1", ts="2025-12-01"), dict(batch_no="L1")),
 ])
-def test_same_sku_different_batches_never_share_pallet(env, backend, stock_extra, order_extra, append):
+def test_same_sku_batches_can_append_to_existing_pallet(env, backend, stock_kind, stock_extra, order_extra):
     env.slots = {"C15-1-1", "C15-2-1"}
     caps = {("O", s): 40 for s in "AB"}
-    stock = [dict(item("A", 5, "C15-1-1", ts=stock_extra.get("ts", "2026-01-01")), batch_no=stock_extra.get("batch_no", "")),
-             item("B", 5, "C15-1-1")]
+    stock = [dict(item("A", 5, "C15-1-1", ts=stock_extra.get("ts", "2026-01-01")), batch_no=stock_extra.get("batch_no", ""))]
+    if stock_kind == "mixed_skus":
+        stock.append(item("B", 5, "C15-1-1"))
+    elif stock_kind == "mixed_batches":
+        stock.append(dict(item("A", 2, "C15-1-1", ts="2025-11-01"), batch_no="OLDER"))
     order = dict(item("A", 5, ts=order_extra.get("ts", "2026-01-01")), batch_no=order_extra.get("batch_no", ""))
-    # 占满另一个第1层货位，使追加成为唯一可行去处（若批次允许）。
+    # 占满另一个第1层货位，使追加成为唯一可行去处。
     stock.append(item("B", 40, "C15-2-1"))
     result = run(env, "slotting", stock, [order], caps, backend)
-    if append:
-        assert result["status"] == "feasible", result["message"]
-        assert [(a["slot_id"], a["appended"]) for a in result["assignments"]] == [("C15-1-1", True)]
-    else:
-        assert result["status"] == "failed"
-        assert not result["assignments"]
+    assert result["status"] == "feasible", result["message"]
+    assert [(a["slot_id"], a["appended"]) for a in result["assignments"]] == [("C15-1-1", True)]
+    from pandas import Timestamp
+    assert len(result["remaining_inventory"]) == len(stock) + 1
+    for actual, expected in zip(result["remaining_inventory"], stock + [order]):
+        assert actual.get("batch_no", "") == expected.get("batch_no", "")
+        assert actual["timestamp"] == Timestamp(expected["timestamp"]).isoformat()
+        assert D(str(actual["base_quantity"])) == D(expected["base_quantity"])
 
 
 @pytest.mark.parametrize("backend", INBOUND_BACKENDS)
-def test_two_new_batches_of_same_sku_not_appended_together(env, backend):
-    env.slots = {"C15-1-1", "C15-2-1"}
+def test_multiple_new_batches_append_to_existing_pallet(env, backend):
+    env.slots = {"C15-1-1"}
     caps = {("O", s): 40 for s in "AB"}
     stock = [item("B", 5, "C15-1-1")]
     orders = [dict(item("A", 3), batch_no="L1"), dict(item("A", 3, order="SO2"), batch_no="L2"), item("B", 2, order="SO3")]
     result = run(env, "slotting", stock, orders, caps, backend)
     assert result["status"] == "feasible", result["message"]
     appended = [a for a in result["assignments"] if a["slot_id"] == "C15-1-1"]
-    assert len({a["batch_no"] for a in appended if a["sku_id"] == "A"}) <= 1
+    assert {a["batch_no"] for a in appended if a["sku_id"] == "A"} == {"L1", "L2"}
+    assert len(appended) == len(orders)
+    assert all(a["appended"] for a in appended)
+
+
+@pytest.mark.parametrize("backend", INBOUND_BACKENDS)
+def test_new_batches_do_not_share_an_empty_pallet(env, backend):
+    env.slots = {"C15-1-1"}
+    orders = [dict(item("A", 3), batch_no="L1"), dict(item("A", 3, order="SO2"), batch_no="L2")]
+    result = run(env, "slotting", [], orders, {("O", "A"): 40}, backend)
+    assert result["status"] == "failed"
+    assert not result["assignments"]
 
 
 def test_export_contains_existing_and_new_packing_rows(env, monkeypatch):

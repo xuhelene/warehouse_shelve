@@ -54,10 +54,10 @@ def test_saved_run_and_excel_share_summary(tmp_path, monkeypatch, flag):
         assert sheet.max_row == 3
         assert sheet.cell(2, 10).value == 5
         assert sheet.cell(2, 1).value == "SO1、SO2"
-        assert sheet.cell(2, 15).value == "1"
+        assert sheet.cell(2, 14).value == "1"
     else:
         assert sheet.max_row == 4
-        assert [(r[0], r[14], r[9]) for r in list(sheet.values)[1:]] == [
+        assert [(r[0], r[13], r[9]) for r in list(sheet.values)[1:]] == [
             ("SO1", "1", 3), ("SO2", "1", 2), ("SO2", "2", 5)]
     assert source.read_bytes() == original
 

@@ -27,6 +27,7 @@ def test_saved_algorithm_is_used_and_recorded(tmp_path, monkeypatch, algorithm):
         assert response.status_code == 200, response.text
         assert client.get("/api/settings").json()["picking_path"]["heuristic_algorithm"] == algorithm
         payload = scenarios()[0]
+        payload["settings_scope"] = dict(org_code="12", warehouse_code="WH01", project_code="12")
         for row in payload["inventory"] + payload["orders"]:
             row.update(project_name="老窖城配项目", warehouse_code="WH01")
         data = client.post("/api/picking-path/plan", json=payload).json()

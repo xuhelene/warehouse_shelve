@@ -65,6 +65,7 @@ def test_production_plan_uses_and_saves_capacity_cut_default(tmp_path, monkeypat
     if override is not None:
         config["outbound_model_variant"] = override
     case = next(c for c in scenarios() if c["id"] == "vertical_same_column")
+    case["settings_scope"] = dict(org_code="12", warehouse_code="WH01", project_code="12")
     case["storeBatchFlag"] = flag
     for row in case["inventory"] + case["orders"]:
         row.update(warehouse_code="WH01", project_name="老窖城配项目")
