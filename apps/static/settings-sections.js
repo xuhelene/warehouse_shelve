@@ -7,3 +7,6 @@ document.querySelectorAll('[data-section]').forEach(button => {
     }
   };
 });
+if(typeof window!=='undefined'&&window.location?.search&&new URLSearchParams(window.location.search).get('module')==='relocation'){
+  document.querySelector('[data-section="algorithm"]')?.click();
+}

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   let layout, config;
-  const colors = {empty:0xd5e1eb,stock:0x488dcc,inbound:0x29bc88,outbound:0x29bc88,selected:0xe658ae};
+  const colors = {empty:0xd5e1eb,stock:0x488dcc,inbound:0x29bc88,outbound:0x29bc88,clearing:0xee9b32,selected:0xe658ae};
   const el = id => document.getElementById(id);
   const point = p => new THREE.Vector3(p.x,p.z || 0,p.y);
   const slots = new Map(), labels = [], targetMarkers = [], borrowingMarkers = [], borrowingOutlines = new Map();
@@ -16,6 +16,15 @@
     const number=Number(value);
     return Number.isFinite(number)&&(unit==='箱'||unit==='件'||!Number.isInteger(number))?number.toFixed(3):value;
   };
+  function relocationClearingText(task,id) {
+    const rows=(task.details||[]).filter(row=>row.slot_id===id);
+    return '状态：待清空（移库建议，尚未执行）\n目标货位：'+fullCode(task.destination_slot)+
+      (task.returns_full_pallet?'\n合并成整托后放回原高层货位':'')+
+      rows.map(row=>'\n\n原SKU编号：'+row.sku_id+'\n原货物名称：'+(row.name||'未提供')+
+        '\n货主：'+(row.owner_name||row.owner_code||'未提供')+
+        '\n原库存数量：'+displayQuantity(row.boxes??Number(row.base_quantity)/Number(row.conversion_ratio),'箱')+'箱 / '+displayQuantity(row.base_quantity,row.base_unit)+row.base_unit+
+        '\n批次：'+(row.batch_no||'按入库日期')+'\n入库时间：'+(row.timestamp||'未提供').slice(0,10)).join('');
+  }
   function remainingStockText(picks, remaining) {
     const key=row=>JSON.stringify([row.project_name||'',row.owner_code||'',row.sku_id]);
     const stock=new Map();
@@ -53,6 +62,13 @@
     if(ownProjectSlots&&!ownProjectSlots.has(selected)){
       const badge=document.createElement('div');badge.className='slot-borrowing-label';badge.textContent=borrowableSlots.has(selected)?'可借用货位':'已借用货位';content.append(badge);
     }
+    const clearingTasks=(data.relocationTasks||[]).filter(task=>task.freed_slot===selected);
+    if(clearingTasks.length){
+      clearingTasks.forEach(task=>{const block=document.createElement('div');block.className='slot-popup-item';block.textContent=relocationClearingText(task,selected);content.append(block);});
+    } else {
+    if((data.relocationTasks||[]).some(task=>task.destination_slot===selected)){
+      const status=document.createElement('div');status.textContent='状态：预计合并后货位（尚未执行）';content.append(status);
+    }
     const rows=(data.targetDetails||[]).filter(row=>row.slot_id===selected);
     const remaining=data.inventory.find(row=>row.slot_id===selected);
     const quantityLabel=data.mode==='inbound'?'本次入库数量':'本次拣货数量';
@@ -73,6 +89,7 @@
       const block=document.createElement('div');block.className='slot-popup-item';
       block.textContent=data.mode==='outbound'&&rows.length?remainingStockText(rows,remaining):
         '规划后剩余库存：'+(remaining?.quantity||'0.000箱/0'+(rows[0]?.base_unit||'瓶'));content.append(block);
+    }
     }
     popup.hidden=false;
     const host=el('canvas').getBoundingClientRect();
@@ -136,10 +153,11 @@
   function refresh() {
     const inventory=new Map(data.inventory.map(item=>[item.slot_id,item]));
     const targets=new Set(data.targets);
+    const clearing=new Set(data.clearingSlots||[]);
     const projectRacks=new Set([...slots].filter(([id])=>!projectSlots||projectSlots.has(id)).map(([,mesh])=>mesh.userData.rack));
     const ownRacks=new Set([...slots].filter(([id])=>!ownProjectSlots||ownProjectSlots.has(id)).map(([,mesh])=>mesh.userData.rack));
     for (const [id,mesh] of slots) {
-      const state=id===selected?'selected':targets.has(id)?data.mode:inventory.has(id)?'stock':'empty';
+      const state=id===selected?'selected':clearing.has(id)?'clearing':targets.has(id)?data.mode:inventory.has(id)?'stock':'empty';
       const contextOnly=projectSlots&&!projectSlots.has(id),borrowable=borrowableSlots.has(id);
       mesh.material.color.setHex(contextOnly?0x9cacc1:borrowable&&state==='empty'?0xf0bc70:colors[state]);
       mesh.visible=mesh.userData.level<=Number(el('level').value)&&(!rack||mesh.userData.rack===rack)&&projectRacks.has(mesh.userData.rack);
@@ -187,40 +205,48 @@
       borrowingMarkers.push({element,position:point({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:Number(el('level').value)+.2})});
     }
     if(selected) {
+      const task=(data.relocationTasks||[]).find(task=>task.freed_slot===selected);
+      if(task)el('detail').textContent=fullCode(selected)+'\n'+relocationClearingText(task,selected);
+      else {
       const item=inventory.get(selected),target=targets.has(selected);
-      el('detail').textContent=fullCode(selected)+'\n状态：'+(target?(data.mode==='inbound'?'待入库':'待出库'):item?'有库存':'空货位')+
-        (target?'\n'+(data.mode==='inbound'?'本次入库数量':'本次拣货数量')+'：'+(data.targetDetails||[]).filter(row=>row.slot_id===selected).map(row=>row.base_quantity+row.base_unit).join('；'):'')+
+      el('detail').textContent=fullCode(selected)+'\n状态：'+(target?data.relocationTasks?.length?'预计合并后货位':(data.mode==='inbound'?'待入库':'待出库'):item?'有库存':'空货位')+
+        (target&&!data.relocationTasks?.length?'\n'+(data.mode==='inbound'?'本次入库数量':'本次拣货数量')+'：'+(data.targetDetails||[]).filter(row=>row.slot_id===selected).map(row=>row.base_quantity+row.base_unit).join('；'):'')+
         '\n'+(target&&data.mode==='outbound'?remainingStockText((data.targetDetails||[]).filter(row=>row.slot_id===selected),item):
           (data.targets.length?'规划后剩余库存':'库存数量')+'：'+(item?.quantity??'0'));
+      }
     }
     while(routeGroup.children.length) {
       const child=routeGroup.children[0];routeGroup.remove(child);child.geometry.dispose();child.material.dispose();
     }
     targetMarkers.forEach(marker=>{marker.element.remove();marker.leader.remove();});targetMarkers.length=0;
     const columns=new Map();
-    for(const id of targets) {
+    for(const id of [...targets,...clearing]) {
       const mesh=slots.get(id);
       if(!mesh.visible)continue;
-      const key=id.slice(0,id.lastIndexOf('-'));
+      const key=(clearing.has(id)?'clearing:':'target:')+id.slice(0,id.lastIndexOf('-'));
       if(!columns.has(key))columns.set(key,[]);
       columns.get(key).push(id);
     }
     for(const ids of columns.values()) {
       ids.sort((a,b)=>slots.get(a).userData.level-slots.get(b).userData.level);
       const mesh=slots.get(ids[0]),element=document.createElement('button');
-      element.className='target-marker';
-      element.setAttribute('aria-label','推荐货位：'+ids.map(fullCode).join('、'));element.title=ids.map(fullCode).join('、');
+      const isClearing=clearing.has(ids[0]),column=ids[0].slice(0,ids[0].lastIndexOf('-'));
+      element.className='target-marker'+(isClearing?' clearing-marker':'');
+      element.setAttribute('aria-label',(isClearing?'待清空货位：':'推荐货位：')+ids.map(fullCode).join('、'));element.title=(isClearing?'待清空：':'')+ids.map(fullCode).join('、');
       element.onclick=event=>{selected=ids[0];refresh();showSlotPopup(event,ids);};
       el('canvas').parentElement.append(element);
       const leader=document.createElementNS('http://www.w3.org/2000/svg','line');
       leader.setAttribute('stroke','#245ecc');leader.setAttribute('stroke-width','2.5');leader.setAttribute('stroke-linecap','round');el('target-leaders').append(leader);
-      targetMarkers.push({element,leader,ids,coordinate:mesh.userData.coordinate,position:point({...mesh.userData.coordinate,z:ids[0]==='E001'?.2:Number(el('level').value)-.1})});
+      const offset=columns.has((isClearing?'target:':'clearing:')+column)?(isClearing?1:-1):0;
+      targetMarkers.push({element,leader,ids,offset,coordinate:mesh.userData.coordinate,position:point({...mesh.userData.coordinate,z:ids[0]==='E001'?.2:Number(el('level').value)-.1})});
     }
     const visibleIds=new Set(Array.from(columns.values()).flat());
     const shownPaths=data.paths.filter((path,index)=>
       (routeIndex<0||index===routeIndex)&&(!data.targets.length||visibleIds.size>0)&&
       (!data.pathSlots?.[index]?.length||data.pathSlots[index].some(id=>visibleIds.has(id))));
-    el('summary').textContent=data.targets.length?
+    el('summary').textContent=data.relocationTasks?.length?
+      '预计合并后货位 '+[...targets].filter(id=>slots.get(id).visible).length+' / '+targets.size+' · 待清空货位 '+[...clearing].filter(id=>slots.get(id).visible).length+' / '+clearing.size:
+      data.targets.length?
       (visibleIds.size?'当前显示 '+visibleIds.size+' / '+targets.size+' 个目标货位 · '+shownPaths.length+' 段路线 · 蓝线为当前筛选相关路线':'当前筛选无目标货位，路线已隐藏'):
       '正常货位 '+(projectSlots?[...projectSlots].filter(id=>id!=='E001').length:slots.size-1)+' · 库存货位 '+[...inventory.keys()].filter(id=>!projectSlots||projectSlots.has(id)).length;
     const routeTargets=new Set((data.pathSlots||[]).flatMap((ids,index)=>shownPaths.includes(data.paths[index])?ids:[]));
@@ -254,6 +280,9 @@
   // 后续业务页面可调用 setData({inventory:[{slot_id,item_id,quantity}],targets:[编号],mode:'inbound'|'outbound',paths:[[{x,y},...]]})。
   function setData(next) {
     const inventory=next.inventory || [],targets=next.targets || [],paths=next.paths || [],mode=next.mode || 'inventory';
+    const clearingSlots=next.clearingSlots||[],relocationTasks=next.relocationTasks||[];
+    if(!Array.isArray(clearingSlots)||!Array.isArray(relocationTasks))throw new Error('待清空货位和移库任务须为数组');
+    for(const id of clearingSlots)if(!slots.has(id)||targets.includes(id))throw new Error('待清空货位无效或与合并目标重叠：'+id);
     if(!Array.isArray(inventory)||!Array.isArray(targets)||!Array.isArray(paths)) throw new Error('库存、目标货位和路径须为数组');
     if(!['inventory','inbound','outbound'].includes(mode)) throw new Error('未知展示模式');
     for(const item of inventory) if(!item || !slots.has(item.slot_id)) throw new Error('无效库存货位：'+item?.slot_id);
@@ -272,7 +301,7 @@
       }
     }
     originMarker.position.copy(point({...(paths[0]?.[0]||config.origin),z:.2}));
-    routeIndex=-1;data={inventory,targets,paths,mode,targetDetails:next.targetDetails||[],pathSlots:next.pathSlots||[]};selected=null;el('slot-popup').hidden=true;el('detail').textContent='点击货位查看编号与状态。';refresh();
+    routeIndex=-1;data={inventory,targets,clearingSlots,relocationTasks,paths,mode,targetDetails:next.targetDetails||[],pathSlots:next.pathSlots||[]};selected=null;el('slot-popup').hidden=true;el('detail').textContent='点击货位查看编号与状态。';refresh();
   }
   function demo(mode) {
     if(mode==='empty') return setData({});
@@ -356,7 +385,7 @@
         const px=screen(marker.position.clone().add(new THREE.Vector3(.34,0,0)));
         const py=screen(marker.position.clone().add(new THREE.Vector3(0,0,.34)));
         const diameter=2*Math.min(Math.hypot(px.x-p.x,px.y-p.y),Math.hypot(py.x-p.x,py.y-p.y));
-        Object.assign(marker.element.style,{left:p.x+'px',top:p.y+'px',width:diameter+'px',height:diameter+'px'});
+        Object.assign(marker.element.style,{left:(p.x+(marker.offset||0)*diameter*.6)+'px',top:p.y+'px',width:diameter+'px',height:diameter+'px'});
         marker.leader.style.display=marker.showTick?'':'none';
         if(marker.showTick) {
           const a=screen(marker.tickStart),b=screen(marker.tickEnd);

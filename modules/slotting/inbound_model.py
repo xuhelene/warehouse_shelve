@@ -6,6 +6,11 @@ from core.business_settings import slot_allowed
 from modules.slotting.inbound_packing import add_constraints, estimate, result_estimates
 
 
+def batch_key(row):
+    """批次号优先；批次号为空时按入库日期（库存入库日期/订单操作时间的日期部分）区分批次。"""
+    return row.get("batch_no") or str(row.get("timestamp", ""))[:10]
+
+
 def check_deadline(deadline):
     if monotonic() >= deadline:
         raise TimeoutError("入库建模达到时间上限，未生成可行方案")

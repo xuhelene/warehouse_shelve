@@ -12,6 +12,7 @@ from core.paths import resource_path
 MODULES: dict[str, dict[str, Any]] = {
     "slotting": {"title": "货位推荐", "description": "以最小化总入库距离为目标，为新增入库货物实时推荐货位。"},
     "picking-path": {"title": "拣货路径优化", "description": "以最小化总拣货路程为目标，配置拣货路径优化任务。"},
+    "relocation": {"title": "快速移库", "description": "就近合并高层尾托与一层库存，减少搬箱和整理工作量。"},
 }
 
 _env = Environment(

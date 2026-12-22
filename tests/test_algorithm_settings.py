@@ -13,6 +13,18 @@ def test_initial_values_do_not_write_file(tmp_path):
     assert data["persisted"] is False
     assert data["slotting"] == dict(backend="heuristic", time_limit_s=10, threads=1, mip_gap=0.005, layer_weight=1)
     assert data["picking_path"] == dict(backend="heuristic", time_limit_s=60, threads=8, mip_gap=0.005, layer_weight=1, heuristic_algorithm="VNS")
+    assert data['relocation']==SolverSettings().model_dump()
+
+
+def test_relocation_settings_are_independent_and_legacy_compatible(tmp_path):
+    path=tmp_path/'settings.json'
+    save_settings('slotting',SolverSettings(threads=2),path)
+    raw=json.loads(path.read_text());raw.pop('relocation');path.write_text(json.dumps(raw))
+    assert read_settings(path)['relocation']==SolverSettings().model_dump()
+    save_settings('relocation',SolverSettings(backend='ortools',time_limit_s=15,layer_weight=4),path)
+    data=read_settings(path)
+    assert data['relocation']['backend']=='ortools' and data['relocation']['layer_weight']==4
+    assert data['slotting']['threads']==2
 
 
 def test_picking_algorithm_persists_and_legacy_defaults_to_vns(tmp_path):

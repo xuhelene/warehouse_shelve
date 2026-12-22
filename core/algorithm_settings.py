@@ -31,6 +31,7 @@ class SettingsDocument(BaseModel):
     updated_at: str | None = None
     slotting: SolverSettings = Field(default_factory=lambda: SolverSettings(time_limit_s=10, threads=1))
     picking_path: PickingSettings = Field(default_factory=PickingSettings)
+    relocation: SolverSettings = Field(default_factory=SolverSettings)
 
 
 _lock = threading.Lock()
@@ -52,7 +53,7 @@ def read_settings(path: Path | None = None) -> dict:
 
 
 def save_settings(module: str, values: SolverSettings, path: Path | None = None) -> dict:
-    if module not in {"slotting", "picking_path"}:
+    if module not in {"slotting", "picking_path", "relocation"}:
         raise ValueError("未知算法模块")
     path = path or scoped_path("config/algorithm_config.json", runtime_path("config/algorithm_config.json"))
     with _lock:

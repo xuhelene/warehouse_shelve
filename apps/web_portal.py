@@ -23,6 +23,7 @@ from apps.turnover_api import router as turnover_router
 from apps.warehouse_service import router as warehouse_router
 from apps.warehouse_config_api import router as warehouse_config_router
 from apps.owner_catalog_api import router as owner_catalog_router
+from apps.relocation_api import router as relocation_router
 from solvers.warehouse_inbound_runtime import start_runtime, shutdown_runtime
 from solvers.warehouse_inbound_ortools_runtime import start_runtime as start_ortools, shutdown_runtime as shutdown_ortools
 
@@ -43,6 +44,7 @@ app.include_router(turnover_router, prefix=URL_PREFIX)
 app.include_router(warehouse_router, prefix=URL_PREFIX)
 app.include_router(warehouse_config_router, prefix=URL_PREFIX)
 app.include_router(owner_catalog_router, prefix=URL_PREFIX)
+app.include_router(relocation_router, prefix=URL_PREFIX)
 app.mount(f"{URL_PREFIX}/static", StaticFiles(directory=str(resource_path("apps/static"))), name="static")
 
 
@@ -101,6 +103,8 @@ def turnover_page() -> FileResponse:
 
 @pages_router.get("/modules/{module_key}", response_class=HTMLResponse)
 def module_page(module_key: str) -> HTMLResponse:
+    if module_key == "relocation":
+        return FileResponse(resource_path("apps/static/relocation.html"), headers={"Cache-Control": "no-cache"})
     if module_key == "slotting":
         return FileResponse(resource_path("apps/static/slotting.html"), headers={"Cache-Control": "no-cache"})
     if module_key == "picking-path":

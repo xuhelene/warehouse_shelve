@@ -126,8 +126,12 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
         if not item["project_name"]:
             raise ValueError(f"第 {index + 2} 行：项目名称不能为空")
         if kind == "inventory":
+            item["warehouse_name"] = str(row.get("仓库名称", "")).strip()
             item["available_base_quantity"] = str(row.get("可用数量", "")).strip()
             item["available_quantity"] = str(row.get("可用量(订单单位)", "")).strip()
+            for field, column in (("frozen_base_quantity", "冻结数量"), ("locked_base_quantity", "锁定数量"),
+                                  ("unqualified_base_quantity", "不合格数量")):
+                item[field] = str(row.get(column, "")).strip()
         if kind == "inventory":
             location = str(row["货位编码"]).strip()
             slot_id = layout_codes.get(location)

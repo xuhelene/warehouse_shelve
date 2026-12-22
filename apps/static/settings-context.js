@@ -35,7 +35,8 @@
     if (!next) throw Error('当前没有受支持的仓库配置');
     // 设置页的项目只记在网址中，不写入全局仓库配置，避免改动推荐页的项目。
     selection = next;
-    window.history?.replaceState(null, '', context.query());
+    const algorithmModule=new URLSearchParams(window.location?.search||'').get('module');
+    window.history?.replaceState(null, '', context.query()+(algorithmModule==='relocation'?'&module=relocation':''));
     get('warehouse-config-status').textContent = offline ? '离线：按组织、仓库、项目保存设置。' : '';
     if (initial) resolveReady(context.scope);
     else window.dispatchEvent(new CustomEvent('settings-scope-changed', {detail: context.scope}));

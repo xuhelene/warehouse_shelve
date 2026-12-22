@@ -152,12 +152,14 @@ body.home-page::before{content:"";position:fixed;inset:0;z-index:-1;pointer-even
 .home-module-top{display:flex;align-items:center;justify-content:space-between}
 .home-module-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:#61baff20;color:#9cd6ff;font-size:30px}
 .home-module.picking .home-module-icon{background:#66dcb820;color:#99ead2}
+.home-module.relocation .home-module-icon{background:#f5b84b20;color:#ffd18b}
 .home-module-number{font-size:13px;color:#a8bfd1;font-variant-numeric:tabular-nums}
 .home-module h3{font-size:23px;margin:18px 0 10px;letter-spacing:-.5px}
 .home-module p{font-size:14px;color:#bdcede;line-height:1.9;margin:0 0 22px;max-width:420px}
 .home-module-icon svg{width:32px;height:32px}
 .home-module-bottom{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ffffff1f;padding:20px 0;margin-top:auto;font-size:14px;font-weight:600;color:#a4daff}
 .home-module.picking .home-module-bottom{color:#99ead2}
+.home-module.relocation .home-module-bottom{color:#ffd18b}
 .home-module-bottom span:last-child{font-size:22px}
 .home-page a:focus-visible{outline:3px solid #9cd6ff;outline-offset:5px}
 @media(max-width:650px){.home-page .page{padding:20px}.home-page .brand{font-size:13px}.home-page .topbar{gap:10px}.home-page .nav-link{padding:8px 12px}.home-hero{min-height:220px;padding:24px 0;margin:12px 0 20px}.home-page h1{font-size:36px}.home-modules{grid-template-columns:1fr;gap:16px}.home-module{padding:24px 24px 0}.home-section-heading>span{display:none}}

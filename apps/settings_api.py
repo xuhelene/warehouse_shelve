@@ -21,9 +21,9 @@ def get_settings(scope: dict = Depends(get_scope)):
 @router.put("/{module}")
 @router.post("/{module}")
 def update_settings(module: str, values: PickingSettings | SolverSettings, scope: dict = Depends(get_scope)):
-    if module not in {"slotting", "picking_path"}:
+    if module not in {"slotting", "picking_path", "relocation"}:
         raise HTTPException(404, "未知算法模块")
-    if module == "slotting":
+    if module != "picking_path":
         values = SolverSettings.model_validate(values.model_dump(exclude={"heuristic_algorithm"}))
     try:
         with use_scope(scope):
