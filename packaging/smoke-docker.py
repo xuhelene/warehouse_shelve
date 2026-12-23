@@ -20,39 +20,43 @@ def main():
             content = response.read()
             return json.loads(content) if "application/json" in response.headers.get("Content-Type", "") else content
 
-    for path in ["/", "/modules/slotting", "/modules/picking-path", "/settings",
-                 "/warehouse-preview", "/static/warehouse-preview.js", "/openapi.json"]:
+    for path in ["/", "/modules/slotting", "/modules/picking-path", "/modules/relocation", "/settings",
+                 "/static/warehouse-preview.js", "/openapi.json"]:
         call(path)
+    assert b'/modules/relocation' in call("/")
+    assert b'data-module="relocation"' in call("/settings")
+    for name in ("inventory", "inbound", "outbound"):
+        assert call("/templates/" + name).startswith(b"PK")
+    print("PASS visible relocation entries and three input templates")
     options = call("/api/warehouse/config-options")
     query = "?" + urlencode(dict(org_code=options["selected"]["orgCode"],
                                  warehouse_code=options["selected"]["warehouseCode"],
                                  project_code=options["selected"]["erpId"]))
-    for path in ("/api/settings", "/api/business-settings", "/api/sku-turnover",
-                 "/api/sku-turnover/settings", "/api/warehouse/locations/borrowing"):
+    for path in ("/api/settings", "/api/business-settings", "/api/sku-turnover", "/warehouse-preview",
+                 "/api/sku-turnover/settings", "/api/warehouse/locations/borrowing", "/api/warehouse/locations"):
         call(path + query)
-    print("PASS settings before saving warehouse selection")
-    call("/api/warehouse/selection", options["selected"], method="POST")
-    owners = call("/api/warehouse/owners")["rows"]
+    print("PASS pages and settings of the selected warehouse")
+    owners = call("/api/warehouse/owners" + query)["rows"]
     owner = next(row for row in owners if row["project_name"] == options["selected"]["erpName"])
-    settings = call("/api/settings")
+    settings = call("/api/settings" + query)
     assert all(settings[key]["backend"] == "heuristic" for key in ("slotting", "picking_path")), "Use a fresh heuristic test instance"
     for key in ("slotting", "picking_path"):
-        call("/api/settings/" + key, {**settings[key], "threads": 2}, method="POST")
-    assert all(call("/api/settings")[key]["threads"] == 2 for key in ("slotting", "picking_path"))
+        call("/api/settings/" + key + query, {**settings[key], "threads": 2}, method="POST")
+    assert all(call("/api/settings" + query)[key]["threads"] == 2 for key in ("slotting", "picking_path"))
     bounds = dict(rack_start=14, rack_end=16, column_start=1, column_end=45, level_start=1, level_end=5)
     configurations = {
-        "/api/business-settings": dict(rules=[dict(warehouse_code=owner["warehouse_code"], kind="owner", code=owner["code"], **bounds)]),
+        "/api/business-settings": dict(rules=[dict(warehouse_code=owner["warehouse_code"], kind="owner", code=owner["code"], **bounds)], prefer_existing_tail=False),
         "/api/sku-turnover/settings": dict(enabled=False, source="history"),
         "/api/warehouse/locations/borrowing": dict(enabled=False, ranges=[bounds]),
     }
     for path, values in configurations.items():
-        assert call(path, values, method="POST") == values
-        saved = call(path)
+        assert call(path + query, values, method="POST") == values
+        saved = call(path + query)
         assert all(saved[key] == value for key, value in values.items()), path
     print("PASS POST save and reload for algorithm, business, turnover and borrowing settings")
     for module in ("slotting", "picking-path"):
         for kind in ("inventory", "orders"):
-            assert call(f"/api/{module}/inputs/{kind}/sample")["count"] > 0
+            assert call(f"/api/{module}/inputs/{kind}/sample" + query)["count"] > 0
     row = dict(sku_id=owner["sku_id"], name=owner["sku_name"], owner_code=owner["code"],
                owner_name=owner["name"], warehouse_code=owner["warehouse_code"],
                project_name=owner["project_name"], project_code=owner["project_code"],
@@ -62,7 +66,9 @@ def main():
     specs = [{"编码": owner["sku_id"], "货主id": owner["code"], "货品名称": owner["sku_name"],
               "托含量": "40", "主单位": "瓶", "转换前单位1": "瓶", "转换比": "1", "转换后单位1": "箱"}]
     for module, inventory in [("slotting", []), ("picking-path", [row])]:
-        result = call(f"/api/{module}/plan", dict(inventory=inventory, orders=[row], specs=specs))
+        result = call(f"/api/{module}/plan", dict(
+            settings_scope=dict(org_code=options["selected"]["orgCode"], warehouse_code=options["selected"]["warehouseCode"],
+                                project_code=options["selected"]["erpId"]), inventory=inventory, orders=[row], specs=specs))
         assert result["status"] == "feasible", result
         assert call("/api/warehouse/runs/" + result["run_id"]) == result
         call("/warehouse-results/" + result["run_id"])

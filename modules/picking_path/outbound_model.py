@@ -6,6 +6,12 @@ from time import monotonic
 
 
 CAPACITY_CUT_LIMIT = 255
+ROUTE_NODE_LIMIT = 14
+ROUTE_COLUMN_LIMIT = 20000
+
+
+class RouteEnumerationLimit(RuntimeError):
+    """完整枚举未完成；不得以受限候选集证明原问题最优。"""
 
 
 def add_capacity_cuts(cp, model, arcs, slots, boxes, limits, deadline, stats, *, minimum_capacity=True):
@@ -133,3 +139,56 @@ def build_ortools_model(model, slots, boxes, limits, distance, deadline, *, prun
     # 与COPT一致：最小化含出发、拣货间移动及回库卸货的完整运输距离。
     model.minimize(sum(costs))
     return arcs
+
+
+def enumerate_routes(slots, boxes, limits, distance, deadline, max_nodes=ROUTE_NODE_LIMIT, max_columns=ROUTE_COLUMN_LIMIT):
+    """对全部容量可行节点子集计算精确最短闭合路线，保留原节点及方向距离。"""
+    n = len(slots)
+    if n > max_nodes:
+        raise RouteEnumerationLimit(f"{n}节点超过完整路线枚举上限{max_nodes}")
+    if any(q <= 0 or q > c for q, c in zip(boxes, limits)):
+        raise ValueError("路线节点必须为正且不超过自身托盘容量")
+    costs, previous, columns = {}, {}, []
+    amounts, capacities = {0: Fraction(0)}, {}
+    edge = {(i, j): distance('STAGING' if i == -1 else slots[i], 'STAGING' if j == -1 else slots[j])
+            for i in range(-1, n) for j in range(-1, n) if i != j}
+    for mask in range(1, 1 << n):
+        if monotonic() >= deadline:
+            raise RouteEnumerationLimit("完整路线枚举达到请求时限")
+        bit = mask & -mask
+        i, rest = bit.bit_length() - 1, mask ^ bit
+        if rest and rest not in capacities:
+            continue
+        amount = amounts[rest] + boxes[i]
+        capacity = min(capacities[rest], limits[i]) if rest else limits[i]
+        if amount > capacity:
+            continue
+        amounts[mask], capacities[mask] = amount, capacity
+        nodes = [j for j in range(n) if mask & (1 << j)]
+        for last in nodes:
+            smaller = mask ^ (1 << last)
+            if not smaller:
+                value, parent = edge[-1, last], -1
+            else:
+                value, parent = min((costs[smaller, k] + edge[k, last], k) for k in nodes if k != last)
+            costs[mask, last], previous[mask, last] = value, parent
+        value, last = min((costs[mask, j] + edge[j, -1], j) for j in nodes)
+        route, remaining = [], mask
+        while last != -1:
+            route.append(last)
+            parent = previous[remaining, last]
+            remaining ^= 1 << last
+            last = parent
+        columns.append(dict(mask=mask, nodes=tuple(reversed(route)), cost=value))
+        if len(columns) > max_columns:
+            raise RouteEnumerationLimit(f"完整路线候选数超过{max_columns}，本次不求解部分候选集")
+    return columns
+
+
+def build_partition(cp, copt, model, columns, n):
+    """每个节点恰好被一条选中路线覆盖；候选集完整时与弧模型同解空间。"""
+    variables = [model.addVar(vtype=copt.BINARY) for _ in columns]
+    for i in range(n):
+        model.addConstr(cp.quicksum(v for c, v in zip(columns, variables) if c['mask'] & (1 << i)) == 1)
+    model.setObjective(cp.quicksum(c['cost'] * v for c, v in zip(columns, variables)), copt.MINIMIZE)
+    return variables

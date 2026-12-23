@@ -6,8 +6,8 @@ import json
 import shutil
 import threading
 
-from core.paths import runtime_path
-from core.warehouse_config import read_warehouse_config
+from core.paths import default_input_path, runtime_path
+from core.warehouse_config import is_default_warehouse, read_warehouse_config
 
 _scope = ContextVar("settings_scope", default=None)
 _lock = threading.Lock()
@@ -86,3 +86,24 @@ def scoped_path(relative, legacy_path=None):
 
 def current_scope():
     return _scope.get()
+
+
+def warehouse_relative(name):
+    """当前仓库的布局、货位信息和备份位置；默认仓库及未指定仓库的脚本沿用 config/ 下的原位置。"""
+    if belongs_to_default():
+        return f"config/{name}"
+    scope = _scope.get()
+    return f"config/warehouses/{scope_key({k: scope[k] for k in ('org_code', 'warehouse_code')})}/{name}"
+
+
+def belongs_to_default():
+    """随项目发布的数据只属于默认仓库；未指定仓库的脚本也按默认仓库处理。"""
+    scope = _scope.get()
+    return not scope or is_default_warehouse(scope)
+
+
+def packaged_path(relative):
+    """随项目发布的布局和货位表。"""
+    if not belongs_to_default():
+        raise ValueError(f"仓库{_scope.get()['warehouse_code']}尚未导入布局和货位信息")
+    return default_input_path(relative)

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>设置</title><link rel="stylesheet" href="/whshelve/static/settings.css?v=20261216-tail-preference"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>设置</title><link rel="stylesheet" href="/whshelve/static/settings.css?v=catalog-layout-v3"><link rel="stylesheet" href="/whshelve/static/layout-import.css?v=20261223-settings"></head>
 <body><nav><a href="/whshelve/">首页</a><span>/</span>设置</nav><main>
 <header><div><h1>设置</h1><p>统一维护业务规则、算法参数、货位与货主信息。配置与当前组织、仓库、项目关联，保存后持久保留，无需刷新或重启，下次规划生效。</p></div></header>
 <section class="card scope-card"><div class="warehouse-config"><label for="org">组织<select id="org" disabled><option>加载中…</option></select></label><label for="warehouse">仓库<select id="warehouse" disabled><option>加载中…</option></select></label><label for="erp">项目<select id="erp" disabled><option>加载中…</option></select></label></div><p id="warehouse-config-status" role="status" aria-live="polite">正在读取组织、仓库和项目…</p></section>
-<div class="settings-switch" aria-label="设置分类"><button type="button" data-section="business" aria-pressed="true">业务配置</button><button type="button" data-section="algorithm" aria-pressed="false">算法设置</button><button type="button" data-section="turnover" aria-pressed="false" hidden>SKU 周转等级</button><button type="button" data-section="locations" aria-pressed="false">货位信息管理</button><button type="button" data-section="owners" aria-pressed="false">货主信息管理</button></div><div id="business-settings">
+<div class="settings-switch" aria-label="设置分类"><button type="button" data-section="business" aria-pressed="true">业务配置</button><button type="button" data-section="algorithm" aria-pressed="false">算法设置</button><button type="button" data-section="turnover" aria-pressed="false" hidden>SKU 周转等级</button><button type="button" data-section="locations" aria-pressed="false">货位信息管理</button><button type="button" data-section="owners" aria-pressed="false">货主信息管理</button><button type="button" data-section="layout" aria-pressed="false" hidden>布局导入</button></div><div id="business-settings">
 <section class="card business-rule-card" aria-labelledby="shelf-rule-title">
-<div class="rule-heading"><div><div class="rule-eyebrow">货位推荐</div><h2 id="shelf-rule-title">专属货架规则 <span id="business-count" class="rule-count">0 条</span></h2><p>为 SKU 或货主划定专属存放范围。</p></div><span id="business-dirty" class="rule-state">未修改</span></div>
+<div class="rule-heading"><div><h2 id="shelf-rule-title">专属货架规则 <span id="business-count" class="rule-count">0 条</span></h2><p>为 SKU 或货主划定专属存放范围。</p></div><span id="business-dirty" class="rule-state">未修改</span></div>
 <details class="rule-notes"><summary>规则如何生效</summary><p>同一对象多个范围取并集，SKU 与货主规则取交集；专属区域不允许其他对象使用。未指定对象可使用非专属区域，已有库存保持不动。不同对象的同类专属范围重叠时，重叠货位不能分配给这些对象。</p></details>
 <div class="business-table-wrap"><table class="business-table"><thead><tr><th scope="col">类型</th><th scope="col">对象</th><th scope="col">货架行</th><th scope="col">列</th><th scope="col">层</th><th scope="col">操作</th></tr></thead><tbody id="business-rows"></tbody></table><div id="business-empty" class="rule-empty" hidden><strong>尚未配置专属范围</strong><span>点击下方新增规则，为 SKU 或货主指定存放区域。</span></div></div>
 <div class="rule-add-row"><button type="button" id="business-open" disabled><span aria-hidden="true">＋</span> 新增规则</button><span>可为同一对象添加多个范围</span></div>
@@ -20,7 +20,7 @@
 <div class="actions"><button type="button" id="business-cancel">取消</button><button type="submit" id="business-add" class="primary" disabled>添加规则</button></div></form></dialog>
 </div><div id="algorithm-settings" hidden>
 <section class="card"><div class="tabs" role="tablist" aria-label="算法模块"><button id="tab-slotting" role="tab" aria-controls="panel" aria-selected="true" data-module="slotting">入库推荐</button><button id="tab-picking" role="tab" aria-controls="panel" aria-selected="false" tabindex="-1" data-module="picking_path">拣货路径推荐</button><button id="tab-relocation" role="tab" aria-controls="panel" aria-selected="false" tabindex="-1" data-module="relocation">快速移库</button></div>
-<div id="panel" role="tabpanel" aria-labelledby="tab-slotting"><form id="settings-form"><div class="section-title"><h2 id="module-title">入库推荐</h2><span id="dirty">未修改</span></div>
+<div id="panel" role="tabpanel" aria-labelledby="tab-slotting"><form id="settings-form"><div class="section-title"><span id="dirty">未修改</span></div>
 <div class="field distance-preference-field"><div class="distance-preference-heading"><label for="layer-weight">距离偏好</label><div class="distance-preference-value"><output id="layer-weight-value" for="layer-weight">1</output><span>/ 10</span></div></div><div class="distance-preference"><span>优先就近高层</span><input id="layer-weight" name="layer_weight" type="range" min="1" max="10" step="0.1" value="1" aria-describedby="distance-preference-help" disabled><span>优先低层</span></div><p id="distance-preference-help" class="help">优先低层可能会放在更远处</p></div>
 <div class="field"><label for="backend">求解器</label><select id="backend" name="backend"><option value="copt">杉数求解器</option><option value="ortools">OR-Tools</option><option value="heuristic" selected>启发式</option></select><p id="backend-help" class="help"></p></div>
 <div class="field" id="heuristic-algorithm-field" hidden><label for="heuristic-algorithm">算法</label><select id="heuristic-algorithm"><option value="VNS" selected>VNS</option><option value="ALNS">ALNS</option></select><p id="heuristic-algorithm-help" class="help"></p></div>
@@ -35,19 +35,37 @@
 <form id="update-form" hidden><div class="field"><label for="file">订单历史（CSV / XLSX）</label><input id="file" type="file" accept=".csv,.xlsx" required></div><p>以文件最新作业日期为截止日，向前取连续30天。每次计算仅使用本次文件，不与旧文件累加。</p><button class="primary" type="submit">上传并计算</button></form></fieldset>
 <p id="status" role="status" aria-live="polite">正在读取…</p></section>
 <section class="card"><h2>最新结果</h2><p id="summary"></p><div style="overflow:auto"><table><thead><tr><th scope="col">仓库</th><th scope="col">货主</th><th scope="col">SKU</th><th scope="col">入库＋出库箱数</th><th scope="col">排名</th><th scope="col">等级</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-</div><div id="locations-settings" hidden><section class="card"><h2>货位信息管理</h2>
-<section class="borrowing-panel" aria-labelledby="borrowing-title"><h3 id="borrowing-title">货位不足时跨项目使用</h3>
-<p id="borrowing-project">为当前所选项目配置可借用货位。</p>
+</div><div id="locations-settings" hidden><section class="card business-rule-card location-management-card">
+<section class="borrowing-panel" aria-labelledby="borrowing-title"><div class="rule-heading"><div><h2 id="borrowing-title">货位不足时跨项目使用</h2>
+<p id="borrowing-project">为当前所选项目配置可借用货位。</p></div></div><div class="borrowing-content">
 <div class="field"><label for="borrowing-enabled">本项目货位不足时，是否允许使用其他项目货位？</label><select id="borrowing-enabled" disabled><option value="false">否</option><option value="true">是</option></select></div>
 <p class="help">优先使用本项目货位，不足时才使用下方指定的其他项目货位；仍须满足 SKU、货主及存放规则。禁止不同项目在同一货位混托。选择“否”且货位不足时，整次入库失败。关闭后，已借用库存继续正常读取和出库。</p>
 <div id="borrowing-ranges-panel" hidden><h4>允许借用的货位范围</h4><p class="help">可添加多段范围，起止值均包含；仅取当前仓库其他项目的正常货位，自动排除通道及特殊货位。</p>
-<form id="borrowing-form"><div id="borrowing-fields" class="rule-ranges"></div><button type="submit" id="borrowing-add" disabled>添加范围</button></form>
-<div class="catalog-table-wrap"><table class="catalog-table"><thead><tr><th>货架</th><th>列</th><th>层</th><th>其他项目货位数</th><th>操作</th></tr></thead><tbody id="borrowing-rows"></tbody></table></div><p id="borrowing-count" class="help"></p></div>
+<form id="borrowing-form"><div id="borrowing-fields" class="rule-ranges"></div><div class="rule-add-row"><button type="submit" id="borrowing-add" disabled><span aria-hidden="true">＋</span> 添加范围</button></div></form>
+<div class="business-table-wrap"><table class="business-table"><thead><tr><th>货架</th><th>列</th><th>层</th><th>其他项目货位数</th><th>操作</th></tr></thead><tbody id="borrowing-rows"></tbody></table></div><p id="borrowing-count" class="help"></p></div></div>
 <div class="rule-footer"><p id="borrowing-status" role="status" aria-live="polite">正在读取借用配置…</p><button type="button" id="borrowing-save" class="primary" disabled>保存借用配置</button></div></section>
 <div class="catalog-tools"><label class="file-button">导入货架表<input id="locations-file" type="file" accept=".xlsx"></label>
 </div><p id="locations-status" role="status"></p>
-<div class="catalog-table-wrap"><table class="catalog-table"><thead><tr><th>仓库编码</th><th>货位编号</th><th>项目名称</th><th>项目编码（原始值）</th><th>货位类型</th><th>出库规则</th></tr></thead><tbody id="locations-rows"></tbody></table></div></section></div><div id="owners-settings" hidden><section class="card"><h2>货主信息管理</h2><p class="catalog-description">按货主 ID 维护正式名称、别名和所属货品。修改后下次规划生效。</p>
+<div class="catalog-table-wrap"><table class="catalog-table"><thead><tr><th>仓库编码</th><th>货位编号</th><th>项目名称</th><th>项目编码（原始值）</th><th>货位类型</th><th>出库规则</th></tr></thead><tbody id="locations-rows"></tbody></table></div></section></div><div id="owners-settings" hidden><section class="card"><p class="catalog-description">按货主 ID 维护正式名称、别名和所属货品。导入后替换当前仓库的清单，下次规划生效，其他仓库不受影响。</p>
 <div class="catalog-tools"><label>导入货主清单 <input id="owners-file" type="file" accept=".xlsx"></label><label>查找 <input id="owners-search" type="search" placeholder="货主 ID、名称、别名或货品"></label></div>
 <p id="owners-status" role="status" aria-live="polite">正在读取…</p>
 <div class="catalog-table-wrap"><table class="catalog-table"><thead><tr><th>仓库编码</th><th>项目名称</th><th>项目编码</th><th>货主 ID</th><th>货主名称</th><th>别名</th><th>货品 ID</th><th>货品名称</th></tr></thead><tbody id="owners-rows"></tbody></table></div>
-</section></div></main><script src="/whshelve/static/settings-context.js?v=20261221-relocation"></script><script src="/whshelve/static/settings.js?v=20261222-relocation-order"></script><script src="/whshelve/static/sku-turnover.js?v=20261208-post-settings"></script><script src="/whshelve/static/business-settings.js?v=20261216-tail-preference"></script><script src="/whshelve/static/settings-sections.js?v=20261221-relocation"></script><script src="/whshelve/static/locations.js?v=20261202-catalog-scope" data-prefix="locations-"></script><script src="/whshelve/static/location-borrowing.js?v=20261208-post-settings"></script><script src="/whshelve/static/owners.js?v=20261202-catalog-scope" data-prefix="owners-"></script></body></html>
+</section></div><div id="layout-settings" class="layout-import" hidden>
+<section class="card"><h2>1. 上传表格</h2>
+<p class="catalog-description">仓库编码取自货架表。编码已存在时更新该仓库的布局，不存在时新增仓库，其他仓库不受影响。</p>
+<p class="catalog-description">货架表提供货位的业务信息，须包含“排号、列、层”三列。仓库布局信息表填写坐标、货架深度、层高等物理信息，单位为米。</p>
+<p class="catalog-description">下载：<a href="/whshelve/api/warehouse/layout/templates/layout_template">仓库布局信息表模板</a> · <a href="/whshelve/api/warehouse/layout/templates/layout_example">仓库布局信息表示例</a> · <a href="/whshelve/api/warehouse/layout/templates/shelf_example">货架表示例</a></p>
+<form id="layout-form"><div class="catalog-tools"><label>组织编码 <input id="layout-org-code" required></label><label>组织名称 <input id="layout-org-name" required></label><label>货架表 <input id="layout-shelf" type="file" accept=".xlsx" required></label><label>仓库布局信息表 <input id="layout-aisles" type="file" accept=".xlsx" required></label></div><button id="layout-check" class="primary">校验并预览</button></form>
+<p id="layout-status" role="status"></p></section>
+<section class="card" id="layout-review" hidden><h2>2. 核对布局</h2>
+<p id="layout-summary"></p><ul id="layout-warnings"></ul>
+<p class="catalog-description">蓝线为可通行的巷道和横通道。请核对横通道有没有遗漏、每排货架面向的巷道是否正确。点击货位可查看从起点过去的路线。</p>
+<div class="layout-import-tools"><button type="button" id="layout-top">俯视</button><button type="button" id="layout-perspective">立体视角</button><button type="button" id="layout-network">显示全部通道</button>
+<label>货位编号 <input id="layout-code" list="layout-codes" placeholder="完整货位编号"></label><datalist id="layout-codes"></datalist><button type="button" id="layout-find">查看路线</button></div>
+<iframe id="layout-frame" title="布局预览"></iframe><p id="layout-route" role="status"></p></section>
+<section class="card" id="layout-confirm" hidden><h2>3. 启用</h2>
+<p id="layout-effect"></p>
+<p><label><input id="layout-agree" type="checkbox"> 我已核对通道连通关系、货架朝向和起点</label></p><button type="button" id="layout-activate" class="primary" disabled>启用新布局</button></section>
+<section class="card"><h2>当前仓库的布局与备份</h2><p id="layout-current"></p><p id="layout-result" role="status"></p>
+<div class="catalog-table-wrap"><table class="catalog-table"><thead><tr><th>备份时间</th><th>布局版本</th><th>货位数</th><th>操作</th></tr></thead><tbody id="layout-backups"></tbody></table></div></section>
+</div></main><script src="/whshelve/static/settings-context.js?v=20261223-catalogs"></script><script src="/whshelve/static/settings.js?v=20261223-restore-relocation"></script><script src="/whshelve/static/sku-turnover.js?v=20261208-post-settings"></script><script src="/whshelve/static/business-settings.js?v=20261223-warehouse"></script><script src="/whshelve/static/settings-sections.js?v=20261223-layout"></script><script src="/whshelve/static/locations.js?v=20261223-warehouse" data-prefix="locations-"></script><script src="/whshelve/static/location-borrowing.js?v=catalog-layout-v3"></script><script src="/whshelve/static/owners.js?v=20261223-catalogs" data-prefix="owners-"></script><script src="/whshelve/static/layout-import.js?v=20261223-settings"></script></body></html>

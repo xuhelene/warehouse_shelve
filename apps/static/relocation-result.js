@@ -2,12 +2,11 @@
   'use strict';
   const $=id=>document.getElementById(id),num=x=>Number(x||0).toLocaleString('zh-CN',{maximumFractionDigits:3});
   function el(tag,text,parent){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(parent)parent.append(n);return n;}
-  const code=s=>{const m=/^C(\d+)-(\d+)-(\d+)$/.exec(s);return m?`01406-03-C-${m[1].padStart(2,'0')}-${m[3].padStart(2,'0')}-${m[2].padStart(3,'0')}`:s;};
   async function render(){
     const id=location.pathname.split('/').pop();
     const response=await fetch('/whshelve/api/relocation/runs/'+encodeURIComponent(id));
     const r=await response.json();if(!response.ok)throw Error(r.detail||'结果加载失败');
-    $('title').textContent=(r.project_name||'')+' · 快速移库';$('summary').textContent=r.message;
+    $('title').textContent=(r.project_name||'')+' · 快速移库';$('summary').textContent=r.message+(r.warehouse?` 仓库：${r.warehouse.warehouse_name}，规划时的布局版本：${r.warehouse.layout_revision}。`:'');
     $('download').href='/whshelve/api/relocation/runs/'+id+'/download';$('download').hidden=false;
     $('warnings').textContent=(r.warnings||[]).join('\n');
     if(r.status==='failed'){$('summary').className='error';return;}
@@ -27,9 +26,9 @@
       const details=el('details',undefined,card);el('summary','查看原托库存与批次明细',details);
       const wrap=el('div',undefined,details);wrap.className='table-wrap';const table=el('table',undefined,wrap),header=el('tr',undefined,table);
       for(const label of ['原货位','货主','SKU','名称','批次号','入库时间','箱数','主单位数量'])el('th',label,header);
-      for(const row of t.details){const tr=el('tr',undefined,table);for(const v of [row.location_code||code(row.slot_id),row.owner_code,row.sku_id,row.name,row.batch_no||'按入库日期',row.timestamp,num(row.boxes),row.base_quantity+' '+row.base_unit])el('td',v,tr);}
+      for(const row of t.details){const tr=el('tr',undefined,table);for(const v of [row.location_code||row.slot_id,row.owner_code,row.sku_id,row.name,row.batch_no||'按入库日期',row.timestamp,num(row.boxes),row.base_quantity+' '+row.base_unit])el('td',v,tr);}
     }
-    for(const row of r.skipped){const tr=el('tr',undefined,$('skipped'));el('td',code(row.slot_id),tr);el('td',row.reason,tr);}
+    for(const row of r.skipped){const tr=el('tr',undefined,$('skipped'));el('td',row.location_code||row.slot_id,tr);el('td',row.reason,tr);}
     $('rejections').textContent=Object.entries(r.pair_rejections||{}).map(([k,v])=>k+'：'+v+'个候选组合').join('；')||'无额外组合限制';
     if(r.full_pallet_count)$('rejections').textContent+=`。另有${r.full_pallet_count}个货位已满托，无需整理，未列入下表。`;
   }

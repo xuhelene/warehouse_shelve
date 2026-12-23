@@ -1,20 +1,41 @@
-"""仓库布局：节点坐标、通道及货位取自 data/warehouse_layout.json；货位归属等信息见货位主数据。"""
+"""仓库布局：节点坐标、通道及货位取自当前启用的布局 JSON；货位归属等信息见货位主数据。"""
 import heapq
 import json
 from functools import lru_cache
 from pathlib import Path
 
 from core.paths import default_input_path
+from core.settings_scope import packaged_path, warehouse_relative
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=16)
 def _load(path, mtime):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+ACTIVE_LAYOUT = "warehouse_layout.json"
+
+
+def layout_path():
+    """优先使用当前仓库导入的布局，其次使用随项目发布的布局。"""
+    path = default_input_path(warehouse_relative(ACTIVE_LAYOUT))
+    return path if path.exists() else packaged_path("data/warehouse_layout.json")
+
+
 def read_layout():
-    path = default_input_path("data/warehouse_layout.json")
+    path = layout_path()
     return _load(str(path), path.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=16)
+def _slot_codes(path, mtime):
+    return {slot["slot_id"]: slot["location_code"] for slot in _load(path, mtime)["slots"] if slot.get("location_code")}
+
+
+def slot_codes():
+    """布局自带的货位编号；旧布局没有该字段时为空。"""
+    path = layout_path()
+    return _slot_codes(str(path), path.stat().st_mtime_ns)
 
 
 def slot_bounds(slots):
@@ -25,10 +46,10 @@ def slot_bounds(slots):
 
 
 class WarehouseLayout:
-    def __init__(self, layer_weight=1.0):
+    def __init__(self, layer_weight=1.0, data=None):
         self.layer_weight = layer_weight
         self.shortest = lru_cache(maxsize=None)(self.shortest)
-        data = read_layout()
+        data = data or read_layout()
         self.nodes = {node["id"]: dict(x=node["x"], y=node["y"]) for node in data["nodes"]}
         self.graph = {node: {} for node in self.nodes}
         for aisle in data["aisles"]:

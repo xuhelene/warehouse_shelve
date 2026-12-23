@@ -16,11 +16,11 @@ function dom() {
   return get;
 }
 
-async function selectors(offline = false, search = '', initialProject = 'P1', serverProject = 'P1') {
+async function selectors(offline = false, search = '', initialProject = 'P1', serverProject = 'P1', last = null) {
   const get = dom(), events = [], saves = [], urls = [];
   const row = (warehouseCode, erpId) => ({orgCode: '12', orgName: '组织', warehouseCode, warehouseName: warehouseCode, erpId, erpName: erpId});
   const rows = [row('WH01', 'P1'), row('WH01', 'P2'), row('WH02', 'P3')];
-  const window = {location: {search}, history: {replaceState: (state, title, url) => urls.push(url)}, dispatchEvent(event) { events.push(event); }};
+  const window = {location: {search}, localStorage: {getItem: () => last && JSON.stringify(last)}, history: {replaceState: (state, title, url) => urls.push(url)}, dispatchEvent(event) { events.push(event); }};
   vm.runInNewContext(fs.readFileSync('apps/static/settings-context.js', 'utf8'), {
     document: {getElementById: get}, window, URLSearchParams,
     CustomEvent: function(type, options) { Object.assign(this, {type, ...options}); },
@@ -44,6 +44,7 @@ async function selectors(offline = false, search = '', initialProject = 'P1', se
     return;
   }
   await window.settingsContext.ready;
+  if (last) { assert.equal(window.settingsContext.scope.project_code, initialProject, '沿用推荐页在本浏览器的选择'); return; }
   const context = window.settingsContext;
   assert.equal(context.scope.project_code, initialProject);
   assert.equal(context.projectName, initialProject);
@@ -70,16 +71,17 @@ async function selectors(offline = false, search = '', initialProject = 'P1', se
   assert.equal(saves.length, 0, '设置页切换项目不能改动推荐页使用的全局仓库配置');
 }
 
-async function algorithms() {
+async function algorithms(initialModule = 'slotting') {
   const get = dom(), listeners = {}, calls = [];
   get('time-limit').disabled = false;
-  const tabs = ['slotting', 'picking_path'].map(module => ({id: module, dataset: {module}, setAttribute() {}}));
+  const tabs = ['slotting', 'picking_path', 'relocation'].map(module => ({id: module, dataset: {module}, setAttribute() {}}));
   const context = {scope: {org_code: '12', warehouse_code: 'WH01', project_code: 'P1'}, guards: [],
     ready: Promise.resolve(), lock() {}, query() { return '?' + new URLSearchParams(this.scope); }};
   const initial = {mip_gap: 0.003333333333, threads: 1, time_limit_s: 10, backend: 'heuristic', layer_weight: 1};
   const documents = {P1: {slotting: {...initial}, picking_path: {...initial}},
     P2: {slotting: {...initial, time_limit_s: 60}, picking_path: {...initial}}};
   vm.runInNewContext(fs.readFileSync('apps/static/settings.js', 'utf8'), {
+    location: {search: '?module=' + initialModule}, URLSearchParams,
     document: {querySelector: selector => get(selector.split('#').at(-1)), querySelectorAll: () => tabs},
     window: {settingsContext: context, addEventListener(type, fn) { listeners[type] = fn; }},
     fetch: async (url, request) => {
@@ -93,6 +95,20 @@ async function algorithms() {
     }
   });
   await settle();
+  if (initialModule === 'relocation') {
+    assert.equal(get('save').textContent, '保存移库配置');
+    assert.equal(get('gap-field').hidden, true);
+    assert.equal(get('heuristic-algorithm-field').hidden, true);
+    assert(get('backend-help').textContent.includes('移库建议'));
+    get('time-limit').value = 17; get('settings-form').oninput();
+    await get('settings-form').onsubmit({preventDefault() {}});
+    assert.equal(documents.P1.relocation.time_limit_s, 17);
+    assert.equal(documents.P1.slotting.time_limit_s, 10);
+    tabs[0].onclick();
+    tabs[2].onclick();
+    assert.equal(get('time-limit').value, 17);
+    tabs[0].onclick();
+  }
   assert.equal(get('time-limit').value, 10);
   assert.equal(get('layer-weight').value, 1);
   assert.equal(context.guards[0](),true,'字段顺序及间隙显示精度不能产生未保存修改');
@@ -211,9 +227,12 @@ async function algorithmLoadingAllowsProjectSwitch(){
 }
 
 (async () => {
-  await selectors(); await selectors(true); await algorithms(); await turnover();await algorithmLoadingAllowsProjectSwitch();
+  await selectors(); await selectors(true); await algorithms(); await algorithms('relocation'); await turnover();await algorithmLoadingAllowsProjectSwitch();
   await selectors(true, '?org_code=12&warehouse_code=WH01&project_code=P2', 'P2', 'ALL');
+  await selectors(false, '?org_code=12&warehouse_code=WH01', 'P1', 'P2'); // 未带项目时用该仓库第一个项目
   await selectors(false, '?org_code=12&warehouse_code=WH01&project_code=P1', 'P1', 'P2');
+  await selectors(false, '', 'P3', 'P1', {org_code: '12', warehouse_code: 'WH02', project_code: 'ALL'});
+  await selectors(false, '', 'P2', 'P1', {org_code: '12', warehouse_code: 'WH01', project_code: 'P2'});
   for (const search of ['?project_code=P1', '?org_code=12&warehouse_code=WH01&project_code=ALL',
     '?org_code=12&warehouse_code=WH02&project_code=P1', '?org_code=99&warehouse_code=WH01&project_code=P1']) {
     await selectors(false, search, null);

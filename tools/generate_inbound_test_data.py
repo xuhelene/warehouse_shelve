@@ -75,8 +75,9 @@ def scenarios():
         [row(available_base_quantity="0", slot="C15-1-2")], expected={"unassigned": "40"})
     add("staging_not_occupied", "7.1", [row()], ["C15-1-1"],
         [{**row(), "staging": True, "slot_id": None}], expected={"count": 1})
-    add("batch_time_preserved", "3/5.3", [row(qty=2, batch_no="NEW")], ["C15-1-1"],
-        [{**row(qty=3, batch_no="OLD"), "timestamp": "2025-01-01"}], expected={"count": 1})
+    # 同SKU不同批次不同托（出库先进先出），新批次另放空位，批次与时间逐条保留。
+    add("batch_time_preserved", "3/5.3", [row(qty=2, batch_no="NEW")], ["C15-1-1", "C15-2-1"],
+        [{**row(qty=3, batch_no="OLD"), "timestamp": "2025-01-01"}], expected={"count": 1, "assigned_slots": ["C15-2-1"]})
     add("multiple_order_lines", "3/5.3", [row(qty=2), {**row(qty=3), "order_no": "IN-2"}],
         ["C15-1-1", "C15-2-1"], expected={"count": 2})
     # 总空位足够但只有一个一层空位，混托能使全部尾板满足一层偏好。

@@ -53,8 +53,16 @@
       const query = new URLSearchParams(window.location?.search || '');
       const scopeKeys = ['org_code', 'warehouse_code', 'project_code'];
       let preferred = data.selected, invalid = false;
+      // 未指定时沿用本浏览器在推荐页的选择；“全部”不能用于设置，改用该仓库第一个项目。
+      try {
+        const last = JSON.parse(window.localStorage.getItem('whshelve-scope'));
+        const same = rows.filter(row => String(row.orgCode) === last.org_code && String(row.warehouseCode) === last.warehouse_code);
+        preferred = same.find(row => String(row.erpId) === last.project_code) || same[0] || preferred;
+      } catch {}
       if (scopeKeys.some(key => query.has(key))) {
-        preferred = rows.find(row => [row.orgCode, row.warehouseCode, row.erpId].every((value, index) => String(value) === query.get(scopeKeys[index])));
+        // 网址只指定组织和仓库时，使用该仓库的第一个项目。
+        preferred = rows.find(row => [row.orgCode, row.warehouseCode, row.erpId].every((value, index) =>
+          String(value) === query.get(scopeKeys[index]) || (index === 2 && !query.has('project_code'))));
         invalid = !preferred;
       }
       fill('org', rows, 'orgCode', 'orgName', invalid ? query.get('org_code') : preferred?.orgCode ?? data.defaultOrgCode);

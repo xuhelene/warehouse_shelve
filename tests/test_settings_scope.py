@@ -160,7 +160,6 @@ def test_planning_uses_requested_combination(isolated, monkeypatch, operation, w
     assert saved_input['layer_weight'] == weight
     assert result['settings_scope'] == CURRENT
     payload['settings_scope'] = CURRENT | dict(warehouse_code='WH02')
-    result = warehouse_service.plan(operation, payload, output_root=isolated / 'runs')
-    assert result['status'] == 'failed'
-    assert '仓库必须' in result['message']
+    with pytest.raises(ValueError, match='WH02尚未导入布局'):
+        warehouse_service.plan(operation, payload, output_root=isolated / 'runs')
     assert scope.current_scope() is None

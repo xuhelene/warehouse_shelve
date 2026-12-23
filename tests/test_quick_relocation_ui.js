@@ -9,11 +9,12 @@ assert(!html.includes('/static/slotting.js'),'移除订单和SKU上传控件后�
 
 (async()=>{
   const elements=new Map(),listeners={},pending=[],layouts=[],projectDraws=[];
+  let window;
   const get=id=>{if(!elements.has(id))elements.set(id,{value:'',hidden:true,disabled:false,files:[],addEventListener(name,fn){this[name]=fn;}});return elements.get(id);};
   for(const [k,v] of Object.entries({'max-columns':'10','max-tasks':'10'}))get(k).value=v;
   get('layout').contentWindow={warehousePreview:{setData:data=>layouts.push(data),setProjectSlots:ids=>projectDraws.push(ids)}};
   vm.runInNewContext(fs.readFileSync(entry[1].replace('/whshelve/','apps/'),'utf8'),{
-    document:{getElementById:get},window:{warehouseConfigScope:{org_code:'12',warehouse_code:'WH01',project_code:'12',project_codes:{'老窖城配项目':'12'}},addEventListener:(k,fn)=>listeners[k]=fn},
+    document:{getElementById:get},window:window={warehouseConfigScope:{org_code:'12',warehouse_code:'WH01',project_code:'12',project_codes:{'老窖城配项目':'12'}},addEventListener:(k,fn)=>listeners[k]=fn},
     URLSearchParams,FormData:class{append(){}},fetch:(url,options)=>new Promise(resolve=>pending.push({url,options,resolve}))
   });
   assert(get('plan').disabled);
@@ -21,7 +22,7 @@ assert(!html.includes('/static/slotting.js'),'移除订单和SKU上传控件后�
   respond(pending[0],{rows:[{slot_id:'C15-1-2',warehouse_code:'WH01',project_name:'泸州荆楚项目'},
     {slot_id:'C15-1-1',warehouse_code:'WH01',project_name:'老窖城配项目'}]});respond(pending[1],{relocation:{backend:'heuristic'}});await flush();
   get('inventory-file').onchange({target:{files:[{name:'inventory.xlsx'}]}});
-  respond(pending[2],{filename:'inventory.xlsx',rows:[{sku_id:'A',name:'A',slot_id:'C15-1-2',warehouse_code:'WH01',project_name:'老窖城配项目',base_quantity:'4',base_unit:'箱'}]});await flush();
+  respond(pending[2],{filename:'inventory.xlsx',warehouse:{org_code:'12',warehouse_code:'WH01'},rows:[{sku_id:'A',name:'A',slot_id:'C15-1-2',warehouse_code:'WH01',project_name:'老窖城配项目',base_quantity:'4',base_unit:'箱'}]});await flush();
   assert.equal(get('plan').disabled,false);
   assert.equal(layouts.at(-1).inventory.length,1,'上传后库存同步到布局');
   const first=get('plan-form').onsubmit({preventDefault(){}});await flush();
@@ -43,6 +44,14 @@ assert(!html.includes('/static/slotting.js'),'移除订单和SKU上传控件后�
   listeners['warehouse-config-loading']();
   respond(pending[4],{status:'feasible',message:'旧输入的结果',run_id:'b'.repeat(32)});await second;
   assert.equal(get('result-link').hidden,true,'规划中输入变化不能显示旧快照结果');
+
+  window.warehouseConfigScope={org_code:'12',warehouse_code:'WH02',project_code:'P',project_codes:{}};
+  get('inventory-details').disabled=false;
+  const count=pending.length;listeners['warehouse-config-saved']();
+  assert(get('layout').src.includes('warehouse_code=WH02'));
+  assert(pending[count].url.includes('/locations?org_code=12&warehouse_code=WH02'));
+  assert.equal(get('inventory-status').textContent,'仓库已切换，请重新上传');
+  assert(get('plan').disabled,'其他仓库的库存不能继续使用');
 
   const view=new Map();
   const node=()=>({children:[],style:{},append(n){this.children.push(n);}});

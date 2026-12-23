@@ -1,32 +1,35 @@
-"""两个推荐页面共用的仓库配置与平台请求参数。"""
+"""仓库清单：随项目发布的默认仓库，以及通过布局导入新增的仓库。"""
+from functools import lru_cache
 import json
-import os
-import threading
 
-from core.paths import runtime_path
+from core import paths
+from core.paths import default_input_path, runtime_path
 
-_lock = threading.Lock()
+FIELDS = ("orgCode", "orgName", "warehouseName", "warehouseCode", "warehouseId")
 
 
 def read_warehouse_config():
-    with _lock:
-        path = runtime_path("config/warehouse_config.json")
-        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    """旧版保存的全局仓库选择，只用于确定默认仓库和旧设置的归属，不再写入。"""
+    path = runtime_path("config/warehouse_config.json")
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
-def save_warehouse_config(config):
-    with _lock:
-        path = runtime_path("config/warehouse_config.json")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(temporary, path)
-    return config
+@lru_cache(maxsize=4)
+def _default(root):
+    return read_warehouse_config() or json.loads(default_input_path("data/warehouse.json").read_text(encoding="utf-8"))
 
 
-def get_warehouse_params():
-    """返回 warehouseCode、warehouseId、erpId；空值原样保留。"""
-    config = read_warehouse_config()
-    if config is None:
-        raise ValueError("请先在推荐页面加载并保存仓库配置")
-    return {key: config[key] for key in ("warehouseCode", "warehouseId", "erpId")}
+def default_warehouse():
+    """默认仓库沿用原有的布局和货位文件；运行期间不变，逐货位查询时不重复读文件。"""
+    return _default(paths.RUNTIME_ROOT)
+
+
+def is_default_warehouse(scope):
+    default = default_warehouse()
+    return (scope["org_code"], scope["warehouse_code"]) == (str(default["orgCode"]), str(default["warehouseCode"]))
+
+
+def list_warehouses():
+    saved = [json.loads(path.read_text(encoding="utf-8")) for path in runtime_path("config/warehouses").glob("*/warehouse.json")]
+    return [{key: row[key] for key in FIELDS} for row in
+            [default_warehouse(), *sorted(saved, key=lambda r: (r["orgCode"], r["warehouseCode"]))]]

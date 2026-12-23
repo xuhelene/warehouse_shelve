@@ -20,13 +20,14 @@ from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 from starlette.concurrency import run_in_threadpool
 
-from apps.warehouse_data import load_input, load_specs, number, prepare
+from apps.warehouse_data import load_input, load_specs, number, prepare, save_specs
 from core.algorithm_settings import read_settings
 from core.paths import resource_path, runtime_path
-from core.warehouse_layout import WarehouseLayout
+from core.warehouse_config import list_warehouses
+from core.warehouse_layout import WarehouseLayout, read_layout
 from core.location_catalog import read_catalog, save_catalog, validate_projects, project_scope, location_code
 from core.settings_scope import resolve_scope, use_scope, current_scope
-from apps.settings_scope import get_scope
+from apps.settings_scope import get_scope, get_warehouse, validate_in_scope
 from core import location_borrowing
 from modules.slotting import planning_service as inbound_service
 from modules.picking_path import planning_service as outbound_service
@@ -37,8 +38,9 @@ UPLOAD_TTL_SECONDS = 24 * 3600
 
 
 @router.get("/api/warehouse/locations")
-def locations():
-    return read_catalog()
+def locations(scope: dict = Depends(get_warehouse)):
+    with use_scope(scope):
+        return read_catalog()
 
 
 @router.get("/api/warehouse/locations/borrowing")
@@ -53,7 +55,8 @@ def get_location_borrowing(scope: dict = Depends(get_scope)):
 
 @router.put("/api/warehouse/locations/borrowing")
 @router.post("/api/warehouse/locations/borrowing")
-def put_location_borrowing(values: location_borrowing.BorrowingSettings, scope: dict = Depends(get_scope)):
+def put_location_borrowing(values: dict, scope: dict = Depends(get_scope)):
+    values = validate_in_scope(location_borrowing.BorrowingSettings, values, scope)
     try:
         with use_scope(scope):
             return location_borrowing.save_settings(values, scope).model_dump()
@@ -62,9 +65,11 @@ def put_location_borrowing(values: location_borrowing.BorrowingSettings, scope: 
 
 
 @router.post("/api/warehouse/locations")
-async def upload_locations(file: UploadFile = File(...)):
+async def upload_locations(file: UploadFile = File(...), scope: dict = Depends(get_warehouse)):
     try:
-        return await run_in_threadpool(save_catalog, await read_upload(file))
+        content = await read_upload(file)
+        with use_scope(scope):
+            return await run_in_threadpool(save_catalog, content)
     except (ValueError, OSError, BadZipFile) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -104,32 +109,48 @@ def read_kept_upload(upload_id: str):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-async def _load_input(module, kind, content=None, filename=""):
+async def _load_input(module, kind, scope, content=None, filename=""):
     operation = {"slotting": "入库", "picking-path": "出库"}.get(module)
     if operation is None:
         raise HTTPException(status_code=404, detail="未知任务")
     try:
-        data = await run_in_threadpool(load_input, kind, content, filename, operation=operation)
-        return await run_in_threadpool(_keep_upload, data)
+        with use_scope(scope):
+            data = await run_in_threadpool(load_input, kind, content, filename, operation=operation)
+        # 货位按上传时的仓库布局换算，页面据此判断切换仓库后数据是否仍可使用。
+        return await run_in_threadpool(_keep_upload, {**data, "warehouse": scope})
     except (ValueError, OSError, BadZipFile) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @router.get("/api/{module}/inputs/{kind}/sample")
-async def sample_input(module: str, kind: str):
-    return await _load_input(module, kind)
+async def sample_input(module: str, kind: str, scope: dict = Depends(get_warehouse)):
+    return await _load_input(module, kind, scope)
 
 
 @router.post("/api/{module}/inputs/{kind}")
-async def upload_input(module: str, kind: str, file: UploadFile = File(...)):
-    return await _load_input(module, kind, await read_upload(file), file.filename or "")
+async def upload_input(module: str, kind: str, file: UploadFile = File(...), scope: dict = Depends(get_warehouse)):
+    return await _load_input(module, kind, scope, await read_upload(file), file.filename or "")
+
+
+def _specs_info(document):
+    return {key: document.get(key) for key in ("filename", "count", "saved_at")}
+
+
+@router.get("/api/warehouse/specs")
+def current_specs(scope: dict = Depends(get_warehouse)):
+    try:
+        with use_scope(scope):
+            return _specs_info(load_specs())
+    except (ValueError, OSError, BadZipFile) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @router.post("/api/warehouse/specs")
-async def upload_specs(file: UploadFile = File(...)):
+async def upload_specs(file: UploadFile = File(...), scope: dict = Depends(get_warehouse)):
     try:
-        data = await run_in_threadpool(load_specs, await read_upload(file), file.filename or "")
-        return await run_in_threadpool(_keep_upload, data)
+        content = await read_upload(file)
+        with use_scope(scope):
+            return _specs_info(await run_in_threadpool(save_specs, content, file.filename or ""))
     except (ValueError, OSError, BadZipFile) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -154,6 +175,8 @@ async def _plan(operation, payload):
         raise HTTPException(status_code=422, detail="库存和订单明细格式无效")
     if payload.get("specs") is not None and (not isinstance(payload["specs"], list) or any(not isinstance(row, dict) for row in payload["specs"])):
         raise HTTPException(status_code=422, detail="SKU规格格式无效")
+    if not payload.get("settings_scope"):
+        raise HTTPException(status_code=422, detail="请求须通过settings_scope指定组织、仓库和项目")
     try:
         return await run_in_threadpool(plan, operation, payload)
     except (ValueError, OSError, BadZipFile) as error:
@@ -168,6 +191,12 @@ def read_run(run_id: str):
     if not path.exists():
         raise HTTPException(status_code=404, detail="任务不存在")
     result = json.loads(path.read_text(encoding="utf-8"))
+    # 货位编号取自规划时保存的布局，不受之后更换布局影响。
+    codes = {s["slot_id"]: s.get("location_code") for s in (result.get("layout") or {}).get("slots", [])}
+    for field in ("assignments", "picks", "remaining_inventory", "packing_estimates"):
+        for row in result.get(field) or []:
+            if row.get("slot_id") and not row.get("location_code"):
+                row["location_code"] = codes.get(row["slot_id"]) or location_code(row["slot_id"])
     if result.get("operation") == "picking_path":
         result["pick_summary"] = summarize_picks(result.get("picks", []), within_trip=result.get("storeBatchFlag", 0) == 0)
     return result
@@ -242,7 +271,7 @@ def download_result_excel(run_id: str):
         packing.append(["货位", "堆码层（自下而上）", "左右位置（面向通道）", "SKU", "预计箱数", "需同托整理", "说明"])
         for plan in result["packing_estimates"]:
             for position in plan["positions"]:
-                values = [location_code(plan["slot_id"]), position["layer"], position["side"], position["sku_id"],
+                values = [plan.get("location_code") or location_code(plan["slot_id"]), position["layer"], position["side"], position["sku_id"],
                           float(position["boxes"]), "是" if plan["requires_rearrangement"] else "否",
                           "保守预估；标识朝向通道，允许同托整理、不换货位"]
                 packing.append(values)
@@ -269,6 +298,16 @@ def _json_value(value):
     if isinstance(value, (set, frozenset)):
         return sorted(value, key=str)
     raise TypeError(f"结果序列化失败：{type(value).__name__}")
+
+
+def warehouse_snapshot():
+    """随结果保存的仓库和布局版本。"""
+    scope = current_scope()
+    row = next((r for r in list_warehouses() if (str(r["orgCode"]), str(r["warehouseCode"])) == (scope["org_code"], scope["warehouse_code"])), None)
+    if row is None:
+        raise ValueError(f"仓库{scope['warehouse_code']}尚未导入布局和货位信息")
+    return dict(org_code=scope["org_code"], org_name=row["orgName"], warehouse_code=scope["warehouse_code"],
+                warehouse_name=row["warehouseName"], layout_revision=read_layout().get("layout_revision"))
 
 
 def plan(operation, payload, *, output_root=None, settings=None):
@@ -306,7 +345,7 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
     request.update(operation=operation, settings=settings, settings_scope=current_scope(), effective_solver_config=config)
     (folder / "input.json").write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
     result = dict(run_id=run_id, operation=operation, status="failed", backend=config["backend"],
-                  settings_scope=current_scope(),
+                  settings_scope=current_scope(), warehouse=warehouse_snapshot(),
                   settings=settings, source=payload.get("source", "file_snapshot"), started_at=datetime.now(timezone.utc).isoformat(),
                   effective_solver_config=config,
                   shortages=[], unassigned=[], warnings=[], layer_weight=request["layer_weight"])
@@ -356,7 +395,9 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
         layout.slots = {s: info for s, info in layout.slots.items() if s in candidates or s in inventory_slots}
         specs = payload.get("specs")
         if specs is None:
-            specs = load_specs()["rows"]
+            # 仓库规格以后会被替换，随输入保存本次实际使用的规格。
+            specs = request["specs"] = load_specs()["rows"]
+            (folder / "input.json").write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
         inventory_warnings = []
         inventory, orders, capacities = prepare(project_inventory, payload.get("orders", []), specs, layout, operation,
                                                warnings=inventory_warnings)
@@ -399,7 +440,7 @@ def _scoped_plan(operation, payload, *, output_root=None, settings=None):
         text = json.dumps(result, ensure_ascii=False, indent=2, default=_json_value)
     except TypeError as error:
         # 结果含未知对象时整次判失败，但仍保存可追溯的失败结果，不返回500。
-        keys = ("run_id", "operation", "backend", "settings_scope", "settings", "source", "started_at",
+        keys = ("run_id", "operation", "backend", "settings_scope", "warehouse", "settings", "source", "started_at",
                 "effective_solver_config", "layer_weight", "finished_at")
         result = {**{k: result[k] for k in keys if k in result}, "status": "failed", "message": str(error),
                   "shortages": [], "unassigned": [], "warnings": []}

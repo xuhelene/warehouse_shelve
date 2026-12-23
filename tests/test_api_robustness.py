@@ -7,6 +7,7 @@ from apps.web_portal import app
 from core import sku_turnover
 
 client = TestClient(app)
+client.params = dict(org_code="12", warehouse_code="WH01", project_code="12")
 
 
 def test_damaged_turnover_config_returns_readable_error(tmp_path, monkeypatch):

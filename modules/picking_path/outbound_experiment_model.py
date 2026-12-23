@@ -5,9 +5,9 @@ from itertools import combinations
 from math import ceil
 from time import monotonic
 
-
-class ExperimentLimit(RuntimeError):
-    """完整枚举未完成；不得以受限候选集证明原问题最优。"""
+from modules.picking_path.outbound_model import (  # noqa: F401 实验链沿用正式枚举实现
+    RouteEnumerationLimit as ExperimentLimit, build_partition, enumerate_routes,
+)
 
 
 def route_lower(subset, boxes, limits):
@@ -120,55 +120,3 @@ def set_arc_start(model, arcs, picks, boxes, limits, *, canonical=False):
         raise ValueError("初解变量顺序与实验模型不一致")
     model.setMipStart(variables, values)
     model.loadMipStart()
-
-
-def enumerate_routes(slots, boxes, limits, distance, deadline, max_nodes=14, max_columns=20000):
-    """对全部容量可行节点子集计算精确最短闭合路线，保留原节点及方向距离。"""
-    n = len(slots)
-    if n > max_nodes:
-        raise ExperimentLimit(f"{n}节点超过完整路线枚举上限{max_nodes}")
-    if any(q <= 0 or q > c for q, c in zip(boxes, limits)):
-        raise ValueError("路线节点必须为正且不超过自身托盘容量")
-    costs, previous, columns = {}, {}, []
-    amounts, capacities = {0: F(0)}, {}
-    edge = {(i, j): distance('STAGING' if i == -1 else slots[i], 'STAGING' if j == -1 else slots[j])
-            for i in range(-1, n) for j in range(-1, n) if i != j}
-    for mask in range(1, 1 << n):
-        if monotonic() >= deadline:
-            raise ExperimentLimit("完整路线枚举达到请求时限")
-        bit = mask & -mask
-        i, rest = bit.bit_length() - 1, mask ^ bit
-        if rest and rest not in capacities:
-            continue
-        amount = amounts[rest] + boxes[i]
-        capacity = min(capacities[rest], limits[i]) if rest else limits[i]
-        if amount > capacity:
-            continue
-        amounts[mask], capacities[mask] = amount, capacity
-        nodes = [j for j in range(n) if mask & (1 << j)]
-        for last in nodes:
-            smaller = mask ^ (1 << last)
-            if not smaller:
-                value, parent = edge[-1, last], -1
-            else:
-                value, parent = min((costs[smaller, k] + edge[k, last], k) for k in nodes if k != last)
-            costs[mask, last], previous[mask, last] = value, parent
-        value, last = min((costs[mask, j] + edge[j, -1], j) for j in nodes)
-        route, remaining = [], mask
-        while last != -1:
-            route.append(last)
-            parent = previous[remaining, last]
-            remaining ^= 1 << last
-            last = parent
-        columns.append(dict(mask=mask, nodes=tuple(reversed(route)), cost=value))
-        if len(columns) > max_columns:
-            raise ExperimentLimit(f"完整路线候选数超过{max_columns}，本次不求解部分候选集")
-    return columns
-
-
-def build_partition(cp, copt, model, columns, n):
-    variables = [model.addVar(vtype=copt.BINARY) for _ in columns]
-    for i in range(n):
-        model.addConstr(cp.quicksum(v for c, v in zip(columns, variables) if c['mask'] & (1 << i)) == 1)
-    model.setObjective(cp.quicksum(c['cost'] * v for c, v in zip(columns, variables)), copt.MINIMIZE)
-    return variables

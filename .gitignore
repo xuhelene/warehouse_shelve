@@ -25,6 +25,8 @@ build/
 *.egg-info/
 results/
 /config/scopes/
+/config/layout_backups/
+/config/warehouses/
 /config/settings_legacy_scope.json
 /client.ini
 

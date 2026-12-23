@@ -2,6 +2,7 @@
 from copy import deepcopy
 from time import monotonic
 from core.business_settings import slot_allowed
+from modules.slotting.inbound_model import mixes_batches
 from modules.slotting.inbound_packing import estimate, result_estimates
 
 
@@ -53,6 +54,8 @@ def solve(inventory, orders, capacities, layout, grades, deadline):
                     if rows[0]["owner_code"] != row["owner_code"]:
                         continue
                     if any(r.get("project_name") != row.get("project_name") for r in rows):
+                        continue
+                    if mixes_batches(rows, row):
                         continue
                     if slot in getattr(layout, "borrowed_slots", set()) and any(
                             slot_allowed(layout, row, s) for s in primary_empty):

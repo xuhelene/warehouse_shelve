@@ -8,7 +8,7 @@ function storage() {
     setItem: (key, value) => { if (controls.failWrite) throw Error('quota'); values.set(key, value); }};
 }
 function server() {
-  return {uploads: new Map(), keep(data) {
+  return {uploads: new Map(), specs: {}, keep(data) {
     const id = String(this.uploads.size + 1).padStart(32, '0');
     this.uploads.set(id, structuredClone({...data, upload_id: id}));
     return {...data, upload_id: id};
@@ -42,7 +42,7 @@ function page(apiBase, store, sessionStorage, backend = 'heuristic', project = '
   };
   let failUpload = false;
   const data = (kind, filename) => ({filename, count: 1, warnings: kind === 'orders' ? ['提示'] : [],
-    rows: [{sku_id: kind, project_name: 'P1', slot_id: 'C15-1-1', name: '商品',
+    warehouse: {org_code: '12', warehouse_code: 'WH01'}, rows: [{sku_id: kind, project_name: 'P1', slot_id: 'C15-1-1', name: '商品',
       base_quantity: '12', base_unit: '瓶', timestamp: '2026-12-04T12:00:00'}]});
   vm.runInNewContext(source, {
     window, URLSearchParams, Option: function(text, value) { this.text = text; this.value = value; },
@@ -63,13 +63,18 @@ function page(apiBase, store, sessionStorage, backend = 'heuristic', project = '
       if (url.includes('/settings')) assert.equal(options?.cache, 'no-store', '后退时不能读取缓存的算法设置');
       if (url.includes('/settings')) result = {slotting: {backend}, picking_path: {backend, heuristic_algorithm: 'ALNS'}};
       else if (url.includes('/locations/borrowing?')) result = {enabled:false,ranges:[],locations:[]};
-      else if (url.endsWith('/locations')) result = {rows: []};
+      else if (url.includes('/warehouse/specs?')) {
+        const key = new URL(url, 'http://localhost').searchParams.get('warehouse_code');
+        if (options?.method === 'POST') store.specs[key] = {filename: options.body.file.name, count: 1, saved_at: '2026-12-23T10:00:00'};
+        result = store.specs[key] || {filename: '', count: 0};
+      }
+      else if (url.includes('/locations?')) result = {rows: []};
       else if (url.endsWith('/plan')) {
         plans.push(JSON.parse(options.body));
         result = {status: 'failed', message: '测试响应'};
       } else {
         if (failUpload) return {ok: false, json: async () => ({detail: '无效文件'})};
-        const kind = url.includes('/specs') ? 'specs' : url.split('/inputs/')[1].split('/')[0];
+        const kind = url.split('/inputs/')[1].split(/[/?]/)[0];
         result = store.keep(options?.body?.file?.data || data(kind, options?.body?.file?.name || kind + '-sample.csv'));
       }
       return {ok: true, json: async () => result};
@@ -93,9 +98,8 @@ function page(apiBase, store, sessionStorage, backend = 'heuristic', project = '
     // 上传可与初次恢复并行，恢复过程不能覆盖新数据。
     await first.upload('inventory', {name: task + '-stock.csv'});
     await first.upload('orders', {name: task + '-orders.xlsx'});
-    const specs = first.data('specs', task + '-sku.xlsx');
-    specs.rows[0].name = '大文件'.repeat(1024 * 1024);
-    await first.upload('specs', {data: specs});
+    await first.upload('specs', {name: task + '-sku.xlsx'});
+    assert(first.get('specs-status').textContent.startsWith('已保存。'));
     await first.get('plan').onclick();
     const original = first.plans[0];
     assert(!Object.hasOwn(original, 'layer_weight'), '规划使用后端保存的距离偏好');
@@ -109,7 +113,8 @@ function page(apiBase, store, sessionStorage, backend = 'heuristic', project = '
     await settle();
     assert.equal(returned.get('inventory-status').textContent, task + '-stock.csv · 1 条');
     assert.equal(returned.get('orders-status').textContent, task + '-orders.xlsx · 1 条 · 1 项提示');
-    assert.equal(returned.get('specs-status').textContent, task + '-sku.xlsx · 1 条');
+    assert.equal(returned.get('specs-status').textContent, '当前规格：' + task + '-sku.xlsx · 1 条 · 2026-12-23 10:00:00 上传');
+    assert(!Object.hasOwn(original, 'specs'), '规划统一使用仓库已保存的规格，不随请求提交旧副本');
     assert.equal(returned.get('algorithm').textContent, 'COPT（杉数）');
     assert.equal(returned.get('plan').disabled, false);
     assert(returned.details.every(button => !button.disabled));
@@ -171,6 +176,19 @@ function page(apiBase, store, sessionStorage, backend = 'heuristic', project = '
     job.events['warehouse-config-saved']();
     assert.equal(new URL(job.get('settings-link').href, 'http://localhost').searchParams.get('project_code'), 'LZ');
   }
+  // 切换仓库后布局随之更换，原仓库的上传数据不能继续使用。
+  const switchSession = storage(); switchSession.setItem('warehouse-inputs:/whshelve/api/slotting', session.getItem('warehouse-inputs:/whshelve/api/slotting'));
+  const switched = page('/whshelve/api/slotting', uploads, switchSession);
+  await settle();
+  assert(switched.get('layout').src.includes('warehouse_code=WH01'));
+  assert.equal(switched.get('plan').disabled, false);
+  switched.get('warehouse').value = 'WH02'; switched.window.warehouseConfigScope.warehouse_code = 'WH02';
+  switched.events['warehouse-config-saved'](); await settle();
+  assert(switched.get('layout').src.includes('warehouse_code=WH02'));
+  assert.equal(switched.get('inventory-status').textContent, '仓库已切换，请重新上传');
+  assert.equal(switched.get('plan').disabled, true);
+  assert(switched.details.every(button => button.disabled));
+  assert.equal(switched.get('specs-status').textContent, '该仓库尚未上传 SKU 规格');
   session.controls.failWrite = true;
   const failed = page('/whshelve/api/slotting', uploads, session);
   await settle();

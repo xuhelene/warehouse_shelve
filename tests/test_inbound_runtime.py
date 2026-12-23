@@ -133,6 +133,7 @@ def test_http_lifecycle_and_saved_results(engine, monkeypatch, tmp_path):
     monkeypatch.setattr(settings_scope, "runtime_path", lambda name: tmp_path / name)
     monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
     payload = scenarios()[0]
+    payload["settings_scope"] = dict(org_code="12", warehouse_code="WH01", project_code="12")
     for row in payload["inventory"] + payload["orders"]:
         row.update(warehouse_code="WH01", project_name="老窖城配项目")
     monkeypatch.setattr(settings_scope, "migrate_legacy", lambda *args: None)

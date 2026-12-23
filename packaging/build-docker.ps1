@@ -1,4 +1,4 @@
-param([string]$Docker = "docker", [string]$OutputDirectory = "dist/docker-linux-amd64")
+param([string]$Docker = "docker", [string]$OutputDirectory = "dist/docker-linux-amd64", [string]$Dockerfile = "Dockerfile")
 $ErrorActionPreference = "Stop"
 if (Test-Path -LiteralPath $Docker -PathType Leaf) {
     $env:PATH = (Split-Path -Parent (Resolve-Path $Docker)) + [IO.Path]::PathSeparator + $env:PATH
@@ -6,7 +6,7 @@ if (Test-Path -LiteralPath $Docker -PathType Leaf) {
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $Delivery = Join-Path (Get-Location) $OutputDirectory
 New-Item -ItemType Directory -Force $Delivery | Out-Null
-& $Docker build --platform linux/amd64 -t warehouse-shelve:linux-amd64 .
+& $Docker build --platform linux/amd64 -f $Dockerfile -t warehouse-shelve:linux-amd64 .
 if ($LASTEXITCODE -ne 0) { throw "Docker build failed" }
 & $Docker image inspect warehouse-shelve:linux-amd64 --format '{{.Os}}/{{.Architecture}}'
 if ($LASTEXITCODE -ne 0) { throw "Image inspection failed" }
@@ -46,12 +46,12 @@ from core.business_settings import read_settings as read_business
 from core.location_borrowing import read_settings as read_borrowing
 from core.sku_turnover import read_settings as read_turnover
 from core.settings_scope import selection_scope, use_scope
-from core.warehouse_config import read_warehouse_config
+from core.warehouse_config import default_warehouse
 
 files = list(Path('/app/results/warehouse').glob('*/result.json'))
 assert len(files) == 2
 assert all(json.loads(path.read_text())['status'] == 'feasible' for path in files)
-with use_scope(selection_scope(read_warehouse_config())):
+with use_scope(selection_scope(default_warehouse())):
     settings = read_settings()
     assert all(settings[key]['threads'] == 2 for key in ('slotting', 'picking_path'))
     assert len(read_business().rules) == 1 and read_business().rules[0].kind == 'owner'

@@ -1,6 +1,8 @@
 # 文件说明：用 Jinja2 模板渲染首页，静态资源在 apps/static/。
 from __future__ import annotations
 
+from copy import deepcopy
+import json
 from typing import Any
 
 from fastapi.responses import HTMLResponse
@@ -27,6 +29,17 @@ def _static_version() -> int:
         return int(resource_path("apps/static/portal.css").stat().st_mtime)
     except OSError:
         return 0
+
+
+def render_preview(layout, locations) -> HTMLResponse:
+    layout, rows = deepcopy(layout), {row["slot_id"]: row for row in locations}
+    for slot in layout["slots"]:
+        slot.update(rows.get(slot["slot_id"], {}))
+    # JSON 作为数据内嵌，确保 iframe 的 load 事件发生前布局已初始化。
+    payload = json.dumps(layout, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    page = resource_path("apps/static/warehouse-preview.html").read_text(encoding="utf-8")
+    page = page.replace("<!-- warehouse-layout -->", '<script id="warehouse-layout" type="application/json">' + payload + '</script>')
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
 
 def render_home() -> HTMLResponse:

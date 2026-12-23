@@ -6,7 +6,7 @@
   const scope=()=>{const s=window.warehouseConfigScope;return s&&s.project_code!=='ALL'?s:null;};
   const sameProject=(row,s)=>!s||s.project_code==='ALL'||(s.project_codes?.[row.project_name]??row.project_name)===s.project_code;
   function ready(){$('plan').disabled=busy||!state.inventory||!scope()||!settingsReady;}
-  function save(){try{sessionStorage.setItem('quick-relocation-input',JSON.stringify({inventory:state.inventory,columns:$('max-columns').value,tasks:$('max-tasks').value}));}catch{}}
+  function save(){try{sessionStorage.setItem('quick-relocation-input',JSON.stringify({inventory:state.inventory,warehouse:state.warehouse,columns:$('max-columns').value,tasks:$('max-tasks').value}));}catch{}}
   function invalidate(){version++;state.result=null;$('result-link').hidden=true;ready();syncLayout();}
   async function read(response){const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'输入无效，请核对所填参数及文件');return data;}
   function syncLayout(){
@@ -38,11 +38,25 @@
       $('algorithm').textContent=({heuristic:'启发式',ortools:'OR-Tools',copt:'COPT（杉数）'})[data.relocation.backend];settingsReady=true;ready();
     }catch(e){if(token===settingsVersion){$('algorithm').textContent='配置读取失败';$('message').textContent=e.message;}}
   }
+  const warehouseScope=()=>{const s=window.warehouseConfigScope;return s?{org_code:s.org_code,warehouse_code:s.warehouse_code}:null;};
+  let loadedWarehouse='';
+  function loadWarehouse(){
+    const current=warehouseScope(),key=JSON.stringify(current);if(!current||key===loadedWarehouse)return;
+    loadedWarehouse=key;locations=[];uploadVersion++;
+    // 库存按上传时的仓库布局换算货位，切换仓库后不能继续使用。
+    if(state.inventory&&state.warehouse&&JSON.stringify(state.warehouse)!==key){
+      state.inventory=state.warehouse=null;$('inventory-status').textContent='仓库已切换，请重新上传';$('inventory-details').disabled=true;save();ready();
+    }
+    const query=new URLSearchParams(current);
+    frame.src='/whshelve/warehouse-preview?embedded=1&v=20261223&'+query;
+    fetch('/whshelve/api/warehouse/locations?'+query).then(read).then(data=>{if(key===loadedWarehouse){locations=data.rows;syncLayout();}}).catch(e=>{if(key===loadedWarehouse)$('layout-status').textContent=e.message;});
+  }
   async function load(file){
+    const current=warehouseScope();if(!current){$('inventory-status').textContent='仓库配置尚未加载完成，请稍后重试';return;}
     invalidate();const token=++uploadVersion;
     try{const body=file?new FormData():null;if(body)body.append('file',file);
-      const data=await read(await fetch('/whshelve/api/slotting/inputs/inventory'+(file?'':'/sample'),file?{method:'POST',body}:{}));
-      if(token!==uploadVersion)return;state.inventory=data.rows;
+      const data=await read(await fetch('/whshelve/api/slotting/inputs/inventory'+(file?'':'/sample')+'?'+new URLSearchParams(current),file?{method:'POST',body}:{}));
+      if(token!==uploadVersion)return;state.inventory=data.rows;state.warehouse=data.warehouse;
       $('inventory-status').textContent=data.filename+' · '+data.rows.length+' 条';$('inventory-details').disabled=false;save();invalidate();
     }catch(e){if(token===uploadVersion){$('inventory-status').textContent=e.message;ready();}}
   }
@@ -57,7 +71,7 @@
     $('details-title').textContent='库存快照明细';$('details').showModal();
   };
   $('close-details').onclick=()=>$('details').close();
-  frame.onload=()=>{syncLayout();if(!frame.contentWindow?.warehousePreview)$('layout-status').textContent='布局加载失败，请刷新重试';};
+  frame.onload=()=>{if(!loadedWarehouse)return;syncLayout();if($('layout-racks')&&frame.contentWindow?.warehousePreview)$('layout-racks').textContent=frame.contentWindow.warehousePreview.racks().join(' · ');if(!frame.contentWindow?.warehousePreview)$('layout-status').textContent='布局加载失败，请刷新重试';};
   for(const [button,inside] of [['perspective-view','perspective'],['top-view','top'],['front-view','front']])$(button).onclick=()=>{
     frame.contentDocument?.getElementById(inside)?.click();for(const name of ['perspective-view','top-view','front-view'])$(name).setAttribute('aria-pressed',String(name===button));
   };
@@ -65,7 +79,7 @@
   $('view-rack').onchange=()=>frame.contentWindow?.warehousePreview?.setRack($('view-rack').value);
   $('settings-link').onclick=e=>{if(!scope()){e.preventDefault();$('message').textContent='请先选择一个具体项目。';}};
   window.addEventListener('warehouse-config-loading',()=>{settingsVersion++;settingsReady=false;invalidate();});
-  window.addEventListener('warehouse-config-saved',()=>{invalidate();settings();});
+  window.addEventListener('warehouse-config-saved',()=>{loadWarehouse();invalidate();settings();});
   window.addEventListener('focus',()=>{if(!busy)settings();});
   $('plan-form').addEventListener('input',e=>{if(e.target.type!=='file'){invalidate();save();}});
   $('plan-form').onsubmit=async e=>{
@@ -82,8 +96,7 @@
       if(result.run_id){$('result-link').href='/whshelve/relocation-results/'+result.run_id;$('result-link').hidden=false;}
     }catch(error){$('message').textContent=error.message;}finally{busy=false;ready();}
   };
-  try{const saved=JSON.parse(sessionStorage.getItem('quick-relocation-input')||'null');if(saved){state.inventory=saved.inventory;$('max-columns').value=saved.columns||'';$('max-tasks').value=saved.tasks||'';if(state.inventory){$('inventory-status').textContent='已恢复本次会话库存 · '+state.inventory.length+' 条';$('inventory-details').disabled=false;}}}catch{}
-  fetch('/whshelve/api/warehouse/locations').then(read).then(data=>{locations=data.rows;syncLayout();}).catch(e=>{$('layout-status').textContent=e.message;});
-  frame.src='/whshelve/warehouse-preview?embedded=1&v=20261221-clearing';
+  try{const saved=JSON.parse(sessionStorage.getItem('quick-relocation-input')||'null');if(saved){state.inventory=saved.inventory;state.warehouse=saved.warehouse;$('max-columns').value=saved.columns||'';$('max-tasks').value=saved.tasks||'';if(state.inventory){$('inventory-status').textContent='已恢复本次会话库存 · '+state.inventory.length+' 条';$('inventory-details').disabled=false;}}}catch{}
+  loadWarehouse();
   settings();ready();
 })();

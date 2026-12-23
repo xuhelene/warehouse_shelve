@@ -2,7 +2,7 @@
   const prefix = document.currentScript?.dataset.prefix || '';
   const $ = id => document.getElementById(prefix + id);
   const context = globalThis.window?.settingsContext;
-  let rows = [];
+  let rows = [], latest = 0, loadedWarehouse = '';
   function render() {
     const search = $('search').value.trim().toLowerCase();
     const project = context ? context.projectName : $('project').value;
@@ -22,13 +22,25 @@
     $('status').textContent = `当前显示 ${owners.size} 个货主、${visible.length} 条货主货品关系（共 ${rows.length} 条）`;
   }
   async function request(options) {
-    const response = await fetch('/whshelve/api/warehouse/owners', options), data = await response.json();
+    const current = ++latest;
+    const response = await fetch('/whshelve/api/warehouse/owners' + (context ? context.query() : ''), options), data = await response.json();
+    if (current !== latest) return;
     if (!response.ok) throw Error(data.detail || '货主数据读取失败');
     rows = data.rows;
     if (!context) $('project').replaceChildren(new Option('全部', ''), ...[...new Set(rows.map(r => r.project_name))].map(p => new Option(p, p)));
     render();
   }
-  if (context) window.addEventListener('settings-scope-changed', render);
+  const warehouse = () => JSON.stringify([context.scope?.org_code, context.scope?.warehouse_code]);
+  const show = () => {
+    if (context) loadedWarehouse = warehouse();
+    return request().catch(error => { $('status').textContent = error.message; });
+  };
+  if (context) window.addEventListener('settings-scope-changed', () => {
+    const changed = loadedWarehouse !== warehouse();
+    if (changed) rows = [];
+    render();
+    if (changed) show();
+  });
   else $('project').onchange = render;
   $('search').oninput = render;
   $('file').onchange = async () => {
@@ -41,5 +53,5 @@
     } catch (error) { $('status').textContent = error.message; }
     finally { $('file').disabled = false; $('file').value = ''; }
   };
-  (context ? context.ready.then(() => request()) : request()).catch(error => { $('status').textContent = error.message; });
+  context ? context.ready.then(show) : show();
 })();

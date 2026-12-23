@@ -161,8 +161,10 @@ def test_api_isolation_persistence_and_invalid_save_keeps_previous(isolated, met
     data = client.get(url, params=SCOPE).json()
     assert data["project_name"] == OLD and data["ranges"] == values["ranges"]
     assert {r["project_name"] for r in data["locations"]} == {NEW}
-    for scope in [SCOPE | dict(org_code="other"), SCOPE | dict(project_code=NEW), SCOPE | dict(warehouse_code="WH02")]:
-        assert client.get(url, params=scope).json()["enabled"] is False
+    assert client.get(url, params=SCOPE | dict(project_code=NEW)).json()["enabled"] is False
+    for scope in [SCOPE | dict(org_code="other"), SCOPE | dict(warehouse_code="WH02")]:
+        response = client.get(url, params=scope)  # 其他仓库不能套用本仓库的布局
+        assert response.status_code == 422 and "尚未导入布局" in response.json()["detail"]
     for invalid in [dict(enabled=True, ranges=[]), dict(enabled=True, ranges=[area(rack=15)]),
                     dict(enabled=True, ranges=[area() | dict(level_start=6)]),
                     dict(enabled=True, ranges=[area() | dict(column_start=20, column_end=22, level_start=1, level_end=2)]),

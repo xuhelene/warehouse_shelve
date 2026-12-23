@@ -17,7 +17,7 @@ Linux 执行 `sh tools/run_inbound_copt_benchmark.sh`，默认使用当前优化
 
 全量 COPT 出库性能测试执行 `sh tools/run_outbound_copt_benchmark.sh`：默认覆盖 383 个出库场景及武汉联众每日数据，分别统计按单/按波次，10 秒、8 线程、3 轮并观察 5 秒目标。操作、数据预检问题及指标口径见 [COPT 出库性能一键测试](doc/COPT出库性能一键测试.md)。
 
-COPT 波次模型已增加有效容量约束。仅比较同一波次方式的新旧模型，使用 `--suite daily --mode wave --model-variant both`；更新包、六日回归命令和新增耗时指标见 [COPT 波次模型强化与服务器复测](doc/COPT波次模型强化与服务器复测.md)。
+COPT 波次模型默认启用最小容量推论。用 `--suite daily --mode wave --model-variant capacity_compare` 对比第一轮容量约束与本轮增强；`both` 仍比较原模型与第一轮。更新包、六日回归命令和耗时指标见 [COPT 波次模型强化与服务器复测](doc/COPT波次模型强化与服务器复测.md)。
 
 安装 `requirements.txt` 中的依赖并配置有效的 COPT 许可后，从项目根目录执行以下命令。默认使用 COPT 跑四个内置场景，覆盖跨层路线、多趟卸货、波次货主隔离和缺货。
 

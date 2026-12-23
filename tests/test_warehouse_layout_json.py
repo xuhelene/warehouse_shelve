@@ -26,7 +26,7 @@ def test_layout_is_loaded_from_saved_json():
 
 
 def test_preview_embeds_saved_json_before_renderer():
-    response = TestClient(app).get("/whshelve/warehouse-preview?embedded=1")
+    response = TestClient(app).get("/whshelve/warehouse-preview?embedded=1&org_code=12&warehouse_code=WH01")
     assert response.status_code == 200
     match = re.search(r'<script id="warehouse-layout" type="application/json">(.*?)</script>', response.text, re.S)
     saved = json.loads(resource_path("data/warehouse_layout.json").read_text(encoding="utf-8"))

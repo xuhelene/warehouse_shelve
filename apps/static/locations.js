@@ -2,7 +2,7 @@
   const prefix = document.currentScript?.dataset.prefix || '';
   const $ = id => document.getElementById(prefix + id);
   const context = globalThis.window?.settingsContext;
-  let rows = [];
+  let rows = [], latest = 0;
   function render() {
     const project = context ? context.projectName : $('project').value;
     const visible = rows.filter(row => (!context || row.warehouse_code === context.scope?.warehouse_code)
@@ -24,11 +24,23 @@
     render();
   }
   async function request(options) {
-    const response = await fetch('/whshelve/api/warehouse/locations', options), data = await response.json();
+    const current = ++latest;
+    const response = await fetch('/whshelve/api/warehouse/locations' + (context ? context.query() : ''), options), data = await response.json();
+    if (current !== latest) return;
     if (!response.ok) throw Error(data.detail || '货位数据读取失败');
     loaded(data);
   }
-  if (context) window.addEventListener('settings-scope-changed', render);
+  let loadedWarehouse = '';
+  const show = () => {
+    if (context) loadedWarehouse = JSON.stringify([context.scope?.org_code, context.scope?.warehouse_code]);
+    return request().catch(error => { $('status').textContent = error.message; });
+  };
+  if (context) window.addEventListener('settings-scope-changed', () => {
+    const changed = loadedWarehouse !== JSON.stringify([context.scope?.org_code, context.scope?.warehouse_code]);
+    if (changed) rows = [];
+    render();
+    if (changed) show();
+  });
   else $('project').onchange = render;
   $('file').onchange = async () => {
     const file = $('file').files[0]; if (!file) return;
@@ -41,5 +53,5 @@
     } catch (error) { $('status').textContent = error.message; }
     finally { $('file').disabled = false; $('file').value = ''; }
   };
-  (context ? context.ready.then(() => request()) : request()).catch(error => { $('status').textContent = error.message; });
+  context ? context.ready.then(show) : show();
 })();

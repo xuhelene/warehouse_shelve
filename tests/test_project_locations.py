@@ -146,6 +146,7 @@ def test_management_import_is_atomic(tmp_path,monkeypatch,invalid_kind,error):
     app=FastAPI()
     app.include_router(service.router)
     client=TestClient(app)
+    client.params=dict(org_code="12", warehouse_code="WH01")
     content=Path("data/货架.xlsx").read_bytes()
     response=client.post("/api/warehouse/locations",files={"file":("货架.xlsx",content)})
     assert response.status_code==200

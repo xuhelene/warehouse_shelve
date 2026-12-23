@@ -22,6 +22,7 @@ def test_saved_algorithm_is_used_and_recorded(tmp_path, monkeypatch, algorithm):
     app.include_router(settings_api.router)
     app.include_router(warehouse_service.router)
     with TestClient(app) as client:
+        client.params = dict(org_code="12", warehouse_code="WH01", project_code="12")
         response = client.put("/api/settings/picking_path", json={
             "backend": "heuristic", "heuristic_algorithm": algorithm, "time_limit_s": 10})
         assert response.status_code == 200, response.text

@@ -5,7 +5,8 @@ const elements=new Map();
 const node=()=>({children:[],style:{},setAttribute(k,v){this[k]=v;},append(n){this.children.push(n);},replaceChildren(){this.children=[];}});
 const get=id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id);};
 get('level').value=5;get('canvas').parentElement=node();get('canvas').getBoundingClientRect=()=>({width:800,height:600,left:0,top:0});
-const context={slots,targets:new Set(['C15-1-1']),clearing:new Set(['C15-1-2']),targetMarkers:[],selected:null,
+const slotCodes=new Map([['C15-1-1','01406-03-C-15-01-001'],['C15-1-2','01406-03-C-15-02-001']]);
+const context={slotCodes,codePrefix:'01406-03-',levelTop:()=>5,slots,targets:new Set(['C15-1-1']),clearing:new Set(['C15-1-2']),targetMarkers:[],selected:null,
   point:p=>p,el:get,document:{createElement:node,createElementNS:node},refresh(){},ownProjectSlots:null,borrowableSlots:new Set(),
   originMarker:{position:{copy(){}}},config:{origin:{x:0,y:0}},data:{},routeIndex:0};
 vm.createContext(context);

@@ -27,7 +27,7 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
   };
   const selection = {orgCode: '12', orgName: '武汉', warehouseCode: 'WH01',
     warehouseName: '武汉仓', erpId: selectedProject, erpName: selectedProject === 'ALL' ? '全部' : '老窖城配项目', warehouseId: null};
-  let resolveOptions, resolveSave;
+  let resolveOptions;
   const context = vm.createContext({
     window, URLSearchParams, alert() {},
     document: {
@@ -39,7 +39,6 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
     CustomEvent: function(type, options = {}) { this.type = type; this.detail = options.detail; },
     fetch: async (url, request) => {
       if (url.endsWith('/config-options')) return new Promise(resolve => { resolveOptions = resolve; });
-      if (url.includes('/warehouse/selection') && request) return new Promise(resolve => { resolveSave = resolve; });
       if (url.includes('/settings')) return {ok: true, json: async () => ({slotting: {backend: 'heuristic'}})};
       if (url.includes('/inputs/')) return {ok: true, json: async () => ({
         filename: 'test.csv', count: mixed?2:1, rows: mixed?[{warehouse_code:'WH01',project_name:'老窖城配项目'},{warehouse_code:'WH01',project_name:'泸州荆楚项目'}]:[{warehouse_code: 'WH01',project_name:'老窖城配项目'}], warnings: [],
@@ -55,13 +54,12 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
   vm.runInContext(fs.readFileSync('apps/static/warehouse-config.js', 'utf8'), context);
   vm.runInContext(fs.readFileSync('apps/static/slotting.js', 'utf8'), context);
   for (const sample of samples) await sample.onclick();
-  assert.equal(get('plan').disabled, true, '配置仍显示加载中时，即使文件已加载也不能规划');
+  assert.equal(get('plan').disabled, true);
+  assert(get('inventory-status').textContent.includes('仓库配置尚未加载完成'), '不知道仓库时不能换算货位');
   resolveOptions({ok: true, json: async () => ({warehouses: [selection, {...selection, erpId: '12', erpName: '老窖城配项目'}], supportedOrgCodes: ['12'], offline})});
   await settle();
   assert.equal(get('warehouse').value, 'WH01');
-  assert.equal(get('plan').disabled, true, '候选项已加载但配置尚未保存时不能规划');
-  resolveSave({ok: true, json: async () => ({...selection, offline})});
-  await settle();
+  for (const sample of samples) await sample.onclick();
   assert.equal(get('plan').disabled, false);
   assert.equal(get('warehouse-config-status').textContent.startsWith('离线：'), offline);
   await get('plan').onclick();
@@ -87,12 +85,9 @@ async function check(offline = false, shortage = false, selectedProject = '12', 
     assert.equal(elements.has('shortage-summary'), false, '规划页不再创建缺货清单');
   }
   assert.deepEqual(requests[0].settings_scope, {org_code: '12', warehouse_code: 'WH01', project_code: '12'});
-  get('erp').listeners.change();
+  get('erp').value = '不存在'; get('erp').listeners.change();
   await settle();
-  assert.equal(get('plan').disabled, true, '重新保存期间不能使用上次配置提交');
-  resolveSave({ok: false, json: async () => ({detail: '保存失败'})});
-  await settle();
-  assert.equal(get('plan').disabled, true, '保存失败时不能提交');
+  assert.equal(get('plan').disabled, true, '选择无效时不能使用上次配置提交');
   assert.equal(window.warehouseConfigScope, null);
   console.log('Slotting configuration readiness checks passed');
 }

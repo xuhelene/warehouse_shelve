@@ -1,0 +1,5 @@
+.layout-import [hidden]{display:none}.layout-import .catalog-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.layout-import .catalog-tools label:last-child{grid-column:auto}
+.layout-import-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}.layout-import input[type=checkbox]{width:auto}
+.layout-import iframe{width:100%;height:460px;border:0;margin-top:12px}.layout-import [role=status]{white-space:pre-line}
+.layout-import .error{color:#b42318}.layout-import #layout-warnings{color:#9a5b00}.layout-import #layout-code{width:230px}
+@media(max-width:650px){.layout-import .catalog-tools{grid-template-columns:minmax(0,1fr)}}

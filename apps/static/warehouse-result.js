@@ -1,7 +1,6 @@
 (async()=>{
   'use strict';
   const $=id=>document.getElementById(id),run=location.pathname.split('/').pop();
-  const fullCode=id=>{const m=/^C(\d+)-(\d+)-(\d+)$/.exec(id);return m?'01406-03-C-'+m[1].padStart(2,'0')+'-'+m[3].padStart(2,'0')+'-'+m[2].padStart(3,'0'):id;};
   const fields=[['order_no','关联单号'],['owner_code','货主'],['sku_id','SKU'],['name','名称'],['location_code','货位'],['level','层'],['timestamp','入库时间'],['base_quantity','主单位数量'],['base_unit','主单位'],['boxes','箱数'],['tail','尾板'],['mixed','混托'],['appended','追加'],['grade','周转等级'],['trip','送出口趟次'],['project_name','项目']];
   function table(id,rows,columns,formatBoxes=false){
     const target=$(id),head=target.createTHead().insertRow();
@@ -10,7 +9,6 @@
   }
   try{
     const response=await fetch('/whshelve/api/warehouse/runs/'+run),data=await response.json();if(!response.ok)throw new Error(data.detail||'读取失败');
-    for(const row of [...(data.assignments||data.pick_summary||data.picks||[]),...(data.remaining_inventory||[])])if(!row.location_code&&row.slot_id)row.location_code=fullCode(row.slot_id);
     $('title').textContent=data.operation==='slotting'?'入库规划结果':'出库规划结果';
     $('summary').textContent=data.message+(data.status!=='failed'&&data.total_distance!=null?' · '+Number(data.total_distance).toFixed(2)+' 米':'');
     let statusLabel=({feasible:data.operation==='slotting'?'全部分配':'全部满足',partial:data.operation==='slotting'?'部分分配':'部分满足',failed:'失败'}[data.status]||data.status);
@@ -20,7 +18,7 @@
       const optimality=data.optimality||(legacyOptimal?'optimal':data.backend==='heuristic'?'not_proven':'unknown');
       if(optimality!=='not_proven')statusLabel+='（'+({optimal:'已证明最优',unknown:'最优性未知'}[optimality]||'最优性未知')+'）';
     }
-    $('meta').textContent='状态：'+statusLabel;
+    $('meta').textContent='状态：'+statusLabel+(data.warehouse?' · 仓库：'+data.warehouse.warehouse_name+' · 规划时的布局版本：'+data.warehouse.layout_revision:'');
     const warnings=(data.warnings||[]).filter(warning=>warning!=='启发式为单线程；threads及mip_gap不生效，结果不保证全局最优。'&&!/未采用偏好层，按上架量及距离目标分配|偏好层不足，按距离退让/.test(warning));
     const inventoryWarning=warning=>/^现存混托货位|^货位.+已有库存超过单托容量/.test(warning);
     const otherWarnings=warnings.filter(inventoryWarning);
@@ -42,7 +40,7 @@
     });
     table('details-table',details,detailFields,outbound);
     const packing=(data.packing_estimates||[]).flatMap(plan=>plan.positions.map(position=>({
-      ...position,location_code:fullCode(plan.slot_id),requires_rearrangement:plan.requires_rearrangement
+      ...position,location_code:plan.location_code||plan.slot_id,requires_rearrangement:plan.requires_rearrangement
     })));
     $('packing-card').hidden=!packing.length;
     table('packing-table',packing,[['location_code','货位'],['layer','堆码层（自下而上）'],['side','左右位置（面向通道）'],['sku_id','SKU'],['boxes','预计箱数'],['requires_rearrangement','需同托整理']],true);

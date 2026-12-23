@@ -8,6 +8,7 @@ import threading
 import pandas as pd
 
 from core.paths import default_input_path, runtime_path
+from core.settings_scope import belongs_to_default, current_scope, warehouse_relative
 
 _lock = threading.Lock()
 
@@ -46,15 +47,17 @@ def parse_catalog(content):
     return dict(version=1, rows=rows)
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=16)
 def _read(path, modified, size):
     content = path.read_bytes()
     return json.loads(content.decode("utf-8")) if path.suffix == ".json" else parse_catalog(content)
 
 
 def read_catalog():
-    path = default_input_path("config/owner_catalog.json")
+    path = default_input_path(warehouse_relative("owner_catalog.json"))
     if not path.exists():
+        if not belongs_to_default():  # 新仓库尚未导入货主清单
+            return dict(version=1, rows=[])
         path = default_input_path("data/货主清单.xlsx")
     stat = path.stat()
     return _read(path, stat.st_mtime_ns, stat.st_size)
@@ -62,8 +65,12 @@ def read_catalog():
 
 def save_catalog(content):
     document = parse_catalog(content)
+    scope = current_scope()
+    others = {r["warehouse_code"] for r in document["rows"]} - {scope and scope["warehouse_code"]}
+    if scope and others:
+        raise ValueError(f"货主表包含其他仓库{'、'.join(sorted(others))}的数据，请切换到对应仓库后上传")
     with _lock:
-        path = runtime_path("config/owner_catalog.json")
+        path = runtime_path(warehouse_relative("owner_catalog.json"))
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".json.tmp")
         temporary.write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -18,8 +18,9 @@
     const value = key === 'rack' ? Number(info.rack.slice(1)) : info[key];
     return range[key + '_start'] <= value && value <= range[key + '_end'];
   });
-  function state(message) {
+  function state(message, error = false) {
     get('status').textContent = message;
+    get('status').className = error ? 'rule-form-status' : '';
     get('save').disabled = busy || !dirty;
     get('enabled').disabled = busy;
     get('add').disabled = busy;
@@ -36,7 +37,7 @@
         const td = document.createElement('td'); td.textContent = value; tr.append(td);
       }
       const td = document.createElement('td'), remove = document.createElement('button');
-      remove.type = 'button'; remove.textContent = '删除'; remove.disabled = busy;
+      remove.type = 'button'; remove.textContent = '删除'; remove.disabled = busy; remove.className = 'rule-delete';
       remove.onclick = () => { ranges.splice(index, 1); dirty = true; render(); state('范围修改尚未保存'); };
       td.append(remove); tr.append(td); get('rows').append(tr);
     });
@@ -57,22 +58,22 @@
     for (const [key] of fields) {
       range[key + '_start'] = Number(get(key + '-start').value);
       range[key + '_end'] = Number(get(key + '-end').value);
-      if (range[key + '_start'] > range[key + '_end']) { state('范围起点不能大于终点'); return; }
+      if (range[key + '_start'] > range[key + '_end']) { state('范围起点不能大于终点', true); return; }
     }
-    if (!locations.some(info => contains(range, info))) { state('范围内没有当前仓库其他项目的正常货位，请调整范围'); return; }
+    if (!locations.some(info => contains(range, info))) { state('范围内没有当前仓库其他项目的正常货位，请调整范围', true); return; }
     ranges.push(range); dirty = true; render(); state('范围已添加，保存后生效');
   };
   get('save').onclick = async () => {
     if (busy) return;
     const enabled = get('enabled').value === 'true';
-    if (enabled && !ranges.length) { state('请选择并添加至少一段允许借用的货位范围'); return; }
+    if (enabled && !ranges.length) { state('请选择并添加至少一段允许借用的货位范围', true); return; }
     busy = true; context.lock(true); render(); state('正在保存…');
     try {
       const data = await request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({enabled, ranges})});
       ranges = data.ranges; get('enabled').value = String(data.enabled); dirty = false;
       state('已保存，下次入库推荐生效');
-    } catch (error) { state('保存失败：' + error.message); }
-    finally { busy = false; context.lock(false); render(); state(get('status').textContent); }
+    } catch (error) { state('保存失败：' + error.message, true); }
+    finally { busy = false; context.lock(false); render(); state(get('status').textContent, get('status').className === 'rule-form-status'); }
   };
   async function load() {
     busy = true; render(); state('正在读取当前项目借用配置…');
@@ -82,7 +83,7 @@
       get('enabled').value = String(data.enabled);
       get('project').textContent = `借用方项目：${data.project_name}。本配置仅对当前所选组织、仓库、项目生效。`;
       busy = false; dirty = false; render(); state('借用配置已读取');
-    } catch (error) { state('读取失败，请刷新重试：' + error.message); }
+    } catch (error) { state('读取失败，请刷新重试：' + error.message, true); }
   }
   context.guards.push(() => !busy && !dirty);
   window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
@@ -92,8 +93,8 @@
     if (busy) return;
     busy = true; context.lock(true); render(); state('正在刷新货位范围…');
     try { locations = (await request()).locations; state('货位表已更新，请核对借用范围后保存'); }
-    catch (error) { state('读取失败，请刷新重试：' + error.message); }
-    finally { busy = false; context.lock(false); render(); state(get('status').textContent); }
+    catch (error) { state('读取失败，请刷新重试：' + error.message, true); }
+    finally { busy = false; context.lock(false); render(); state(get('status').textContent, get('status').className === 'rule-form-status'); }
   });
   context.ready.then(load);
 })();

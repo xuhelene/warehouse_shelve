@@ -2,15 +2,18 @@
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from fractions import Fraction
+from datetime import datetime
 import json
 from io import BytesIO
 from zipfile import BadZipFile
 from xml.etree.ElementTree import ParseError
 import re
+import threading
 import pandas as pd
 from core.location_catalog import location_code, special_locations
-from core.paths import default_input_path
-from core.warehouse_layout import WarehouseLayout
+from core.paths import default_input_path, runtime_path
+from core.settings_scope import belongs_to_default, current_scope, warehouse_relative
+from core.warehouse_layout import WarehouseLayout, slot_codes
 from core.owner_catalog import find_owner, normalized_name
 
 SAMPLE_PATHS = {"inventory": "data/slotting/existing_inventory.csv", "orders": "data/slotting/orders.csv"}
@@ -72,7 +75,8 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
     if frame.empty:
         raise ValueError("文件中没有数据")
     if kind == "inventory":
-        layout_codes = {location_code(slot): slot for slot in WarehouseLayout().slots}
+        codes = slot_codes()
+        layout_codes = {location_code(slot, codes): slot for slot in WarehouseLayout().slots}
         specials = special_locations()
     if kind == "orders":
         dates = pd.to_datetime(frame["操作时间"].str.strip(), errors="coerce")
@@ -83,6 +87,9 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
         frame = frame.loc[selected]
         if frame.empty:
             raise ValueError(f"没有符合条件的{operation}订单" + (f"（{sample_date}）" if sample else ""))
+    scope = current_scope()
+    if sample and scope and set(frame["仓库编码"].str.strip()) != {scope["warehouse_code"]}:
+        raise ValueError(f"仓库{scope['warehouse_code']}没有样例数据，请上传文件")
     rows, warnings = [], []
     for index, row in frame.iterrows():
         _strip_text_fields(row)
@@ -139,7 +146,7 @@ def load_input(kind: str, content: bytes | None = None, filename: str = "", *, o
             match = re.fullmatch(r"054-03-C-(\d+)-(\d{1,2})-(\d{1,2})-丙", location)
             if slot_id is None and match:
                 rack, column, level = map(int, match.groups())
-                slot_id = layout_codes.get(location_code(f"C{rack}-{column}-{level}"))
+                slot_id = layout_codes.get(location_code(f"C{rack}-{column}-{level}", codes))
             special = specials.get((item["warehouse_code"], location))
             if special and special["location_type"] == "blocked":
                 slot_id = location
@@ -164,8 +171,32 @@ def number(value, label, *, positive=False):
         raise ValueError(f"{label}数值无效") from None
 
 
+_specs_lock = threading.Lock()
+
+
+def save_specs(content, filename):
+    """整份替换当前仓库的SKU规格，之后该仓库的各项规划均使用。"""
+    document = load_specs(content, filename)
+    if not any(str(r["编码"]).strip() for r in document["rows"]):
+        raise ValueError("SKU规格没有数据，未替换原有规格")
+    document["saved_at"] = datetime.now().isoformat(timespec="seconds")
+    with _specs_lock:
+        path = runtime_path(warehouse_relative("sku_specs.json"))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(path)
+    return document
+
+
 def load_specs(content=None, filename=""):
+    """不传文件内容时，读取当前仓库已保存的规格。"""
     if content is None:
+        saved = default_input_path(warehouse_relative("sku_specs.json"))
+        if saved.exists():
+            return json.loads(saved.read_text(encoding="utf-8"))
+        if not belongs_to_default():  # 新仓库尚未上传规格
+            return dict(filename="", rows=[], count=0)
         path = default_input_path("data/sku.xlsx")
         content, filename = path.read_bytes(), path.name
     if not content:

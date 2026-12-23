@@ -103,7 +103,7 @@
     busy = true; state('正在读取当前组合配置…');
     get('rows').replaceChildren();
     try {
-      const [data, response] = await Promise.all([request(), fetch('/whshelve/api/business-settings/catalog')]);
+      const [data, response] = await Promise.all([request(), fetch('/whshelve/api/business-settings/catalog' + window.settingsContext.query())]);
       const nextCatalog = await response.json();
       if (requestId !== generation) return;
       if (!response.ok) throw Error(nextCatalog.detail);

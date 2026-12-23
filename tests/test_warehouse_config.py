@@ -1,62 +1,51 @@
-import asyncio
-
-import httpx
 import pytest
-from fastapi import FastAPI
-from fastapi import HTTPException
-from apps import warehouse_config_api as config
-from core import warehouse_config
+from fastapi.testclient import TestClient
+
+from apps.web_portal import app
+from core import paths, warehouse_config
+
+client = TestClient(app)
+API = "/whshelve/api/warehouse"
 
 
 @pytest.fixture(autouse=True)
-def isolated(monkeypatch,tmp_path):
-    monkeypatch.setattr(warehouse_config,"runtime_path",lambda _:tmp_path/"warehouse.json")
-    monkeypatch.setattr(config,"migrate_legacy",lambda:None)
+def isolated(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "RUNTIME_ROOT", tmp_path)
+    return tmp_path
 
 
-def test_offline_options_without_network():
-    result=config.warehouse_config_options()
-    assert result["offline"] is True
-    assert {r["erpName"] for r in result["warehouses"]}=={"全部","老窖城配项目","泸州荆楚项目"}
-    assert {r["warehouseCode"] for r in result["warehouses"]}=={"WH01"}
+def test_default_warehouse_options():
+    result = client.get(API + "/config-options").json()
+    assert {r["erpName"] for r in result["warehouses"]} == {"全部", "老窖城配项目", "泸州荆楚项目"}
+    assert {(r["orgCode"], r["warehouseCode"], r["warehouseId"]) for r in result["warehouses"]} == {("12", "WH01", None)}
+    assert result["selected"]["erpName"] == "老窖城配项目" and result["supportedOrgCodes"] == ["12"]
 
 
-def test_save_preserves_selection_and_null():
-    for selection in config.warehouse_config_options()["warehouses"]:
-        assert config.update_warehouse_config(selection)["offline"] is True
-        assert warehouse_config.read_warehouse_config()==selection
-        assert warehouse_config.get_warehouse_params()["warehouseId"] is None
+def test_previous_global_selection_only_names_default_warehouse(isolated):
+    (isolated / "config").mkdir()
+    (isolated / "config/warehouse_config.json").write_text(
+        '{"orgCode":"88","orgName":"武汉组织","warehouseCode":"WH01","warehouseName":"武汉仓","warehouseId":null,'
+        '"erpId":"泸州荆楚项目","erpName":"泸州荆楚项目"}', encoding="utf-8")
+    result = client.get(API + "/config-options").json()
+    assert all((r["orgName"], r["warehouseName"]) == ("武汉组织", "武汉仓") for r in result["warehouses"])
+    assert result["supportedOrgCodes"] == ["88"] and result["selected"]["erpId"] == "泸州荆楚项目"
+    assert warehouse_config.is_default_warehouse(dict(org_code="88", warehouse_code="WH01"))
 
 
-def test_reject_unlisted_project():
-    selection=config.warehouse_config_options()["warehouses"][0]
-    with pytest.raises(HTTPException):
-        config.update_warehouse_config({**selection,"erpId":"invalid"})
+def test_server_keeps_no_global_selection():
+    for method, path in [("POST", "/selection"), ("PUT", "/config")]:
+        assert client.request(method, API + path, json={}).status_code in {404, 405}
 
 
-def test_organization_and_warehouse_remain_unchanged():
-    selection=config.warehouse_config_options()["warehouses"][0]
-    warehouse_config.save_warehouse_config({**selection,"orgName":"武汉组织","warehouseName":"武汉仓"})
-    result=config.warehouse_config_options()
-    assert all(r["orgName"]=="武汉组织" and r["warehouseName"]=="武汉仓" for r in result["warehouses"])
+@pytest.mark.parametrize("path", ["/api/warehouse/locations", "/api/warehouse/owners", "/api/warehouse/specs", "/api/slotting/inputs/orders/sample",
+                                  "/api/picking-path/inputs/inventory/sample", "/api/business-settings/catalog",
+                                  "/warehouse-preview", "/api/settings", "/api/warehouse/locations/borrowing"])
+def test_requests_must_name_the_warehouse(path):
+    response = client.get("/whshelve" + path)
+    assert response.status_code == 422 and "必须同时指定组织" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("method,path", [("POST", "/selection"), ("PUT", "/config")])
-@pytest.mark.parametrize("query", ["", "?offline=true"])
-def test_save_routes_preserve_validation_and_persistence(method, path, query):
-    app = FastAPI()
-    app.include_router(config.router, prefix="/whshelve")
-    selection = config.warehouse_config_options()["selected"]
-
-    async def check():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            url = "/whshelve/api/warehouse" + path + query
-            response = await client.request(method, url, json=selection)
-            assert response.status_code == 200
-            assert response.json() == {**selection, "offline": True}
-            assert warehouse_config.read_warehouse_config() == selection
-            invalid = await client.request(method, url, json={**selection, "erpId": "invalid"})
-            assert invalid.status_code == 422
-            assert warehouse_config.read_warehouse_config() == selection
-
-    asyncio.run(check())
+def test_plan_must_name_the_warehouse():
+    for module in ("slotting", "picking-path"):
+        response = client.post(f"/whshelve/api/{module}/plan", json=dict(inventory=[], orders=[{}]))
+        assert response.status_code == 422 and "settings_scope" in response.json()["detail"]

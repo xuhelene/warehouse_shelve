@@ -3,7 +3,7 @@ from fractions import Fraction
 from math import isclose, ulp
 from time import monotonic, perf_counter
 
-from modules.picking_path.outbound_model import build_model
+from modules.picking_path.outbound_model import RouteEnumerationLimit, build_model, build_partition, enumerate_routes
 from solvers.copt_runtime import create_env, load_copt
 from solvers.warehouse_outbound_heuristic import _merge_trip_rows, _route, solve as solve_outbound
 
@@ -18,11 +18,11 @@ def release_model(model):
 
 
 def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
-    """正式波次默认启用最小容量推论；session 为 Web 线程共用环境，未提供时新建并关闭。"""
+    """默认用完整路线划分模型，无法完整枚举时改用最小容量弧模型；session 为 Web 线程共用环境，未提供时新建并关闭。"""
     deadline = monotonic() + config["time_limit_s"]
-    variant = config.get("outbound_model_variant", "minimum_capacity" if flag == 1 else "baseline")
-    if variant not in {"baseline", "capacity_cuts", "minimum_capacity"}:
-        raise ValueError("出库COPT模型版本必须为baseline、capacity_cuts或minimum_capacity")
+    variant = config.get("outbound_model_variant", "route_partition")
+    if variant not in {"baseline", "capacity_cuts", "minimum_capacity", "route_partition"}:
+        raise ValueError("出库COPT模型版本必须为baseline、capacity_cuts、minimum_capacity或route_partition")
     cp, copt = load_copt()
     stages = []
 
@@ -45,9 +45,23 @@ def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
         try:
             tick = perf_counter()
             try:
-                arcs = build_model(cp, copt, model, picks, boxes, limits, distance, deadline,
-                                   capacity_cuts=variant != "baseline",
-                                   minimum_capacity=variant == "minimum_capacity", stats=stage)
+                columns = None
+                if variant == "route_partition":
+                    try:
+                        columns = enumerate_routes([p["slot_id"] for p in picks], boxes, limits, distance, deadline)
+                    except RouteEnumerationLimit as error:
+                        if monotonic() >= deadline:
+                            raise TimeoutError from error
+                        # 无法完整枚举时改用最小容量弧模型，不以部分候选集求解。
+                        stage["route_partition_fallback"] = str(error)
+                if columns is not None:
+                    stage.update(model_type="route_partition", route_columns=len(columns))
+                    variables = build_partition(cp, copt, model, columns, len(picks))
+                else:
+                    stage["model_type"] = "arc"
+                    arcs = build_model(cp, copt, model, picks, boxes, limits, distance, deadline,
+                                       capacity_cuts=variant != "baseline",
+                                       minimum_capacity=variant in ("minimum_capacity", "route_partition"), stats=stage)
             except TimeoutError:
                 stage.update(status="time_limit", used_baseline=True)
                 return [baseline]
@@ -71,16 +85,22 @@ def solve(inventory, orders, capacities, layout, flag, config, *, session=None):
                 stage["used_baseline"] = True
                 return [baseline]
             stage.update(objective=model.objval, best_bound=model.bestbnd, mip_gap=model.bestgap)
-            chosen = [(i, j) for (i, j), arc in arcs.items() if arc.x > 0.5]
-            successors = {i: j for i, j in chosen if i != -1}
+            if columns is not None:
+                groups, successors = [list(c["nodes"]) for c, v in zip(columns, variables) if v.x > 0.5], {}
+            else:
+                chosen = [(i, j) for (i, j), arc in arcs.items() if arc.x > 0.5]
+                successors = {i: j for i, j in chosen if i != -1}
+                groups = []
+                for i, start in chosen:
+                    if i != -1:
+                        continue
+                    indices = []
+                    while start != -1:
+                        indices.append(start)
+                        start = successors.pop(start)
+                    groups.append(indices)
             routes, visited = [], 0
-            for i, start in chosen:
-                if i != -1:
-                    continue
-                indices = []
-                while start != -1:
-                    indices.append(start)
-                    start = successors.pop(start)
+            for indices in groups:
                 # 用精确数量复核，避免浮点求解容差造成超载。
                 if sum(boxes[j] for j in indices) > min(limits[j] for j in indices):
                     stage.update(used_baseline=True, reason="capacity_validation")

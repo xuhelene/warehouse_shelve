@@ -1,10 +1,14 @@
+import json
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from apps import warehouse_service as service
-from core import sku_turnover
+from core import paths, sku_turnover
 from test_warehouse_heuristic import UNITS, row as base_row
+
+SCOPE = dict(org_code="12", warehouse_code="WH01", project_code="12")
 
 
 def row(*args, **kwargs):
@@ -17,16 +21,18 @@ def client(tmp_path, monkeypatch):
                         lambda: dict(orgCode="12", warehouseCode="WH01", erpId="12"))
     settings = {key: dict(backend="heuristic", time_limit_s=10, threads=8) for key in ("slotting", "picking_path")}
     monkeypatch.setattr(service, "read_settings", lambda: settings)
-    monkeypatch.setattr(service, "runtime_path", lambda name: tmp_path / name)
+    monkeypatch.setattr(paths, "RUNTIME_ROOT", tmp_path)
     monkeypatch.setattr(sku_turnover, "read_latest", lambda: None)
     monkeypatch.setattr("apps.warehouse_data.find_owner", lambda row: dict(name=row["owner_code"], aliases=[]))
     app = FastAPI()
     app.include_router(service.router)
-    return TestClient(app)
+    test_client = TestClient(app)
+    test_client.params = dict(org_code="12", warehouse_code="WH01")  # 每个请求都明确带仓库
+    return test_client
 
 
 def test_plan_save_read_result_and_input_validation(client):
-    payload = dict(inventory=[row()], orders=[row(qty=15)],
+    payload = dict(settings_scope=SCOPE, inventory=[row()], orders=[row(qty=15)],
                    specs=[dict(编码="A", 所属客户="O", 货品名称="A", 托含量="40", **UNITS)])
     result = client.post("/api/picking-path/plan", json=payload)
     assert result.status_code == 200
@@ -59,8 +65,7 @@ def test_plan_save_read_result_and_input_validation(client):
 def test_uploaded_inputs_are_kept_by_id_and_expire(client, tmp_path):
     import os
     import time
-    content = "编码,货品名称,所属客户,托含量,主单位,转换前单位1,转换比,转换后单位1\nA,A,O,40,瓶,瓶,1,箱\n".encode()
-    first = client.post("/api/warehouse/specs", files={"file": ("sku.csv", content, "text/csv")}).json()
+    first = client.get("/api/slotting/inputs/inventory/sample").json()
     kept = client.get("/api/warehouse/uploads/" + first["upload_id"])
     assert kept.status_code == 200
     assert kept.json() == first  # 离开页面后取回的数据与上传时返回的一致
@@ -72,19 +77,26 @@ def test_uploaded_inputs_are_kept_by_id_and_expire(client, tmp_path):
     old = time.time() - service.UPLOAD_TTL_SECONDS - 1
     os.utime(path, (old, old))
     assert client.get("/api/warehouse/uploads/" + first["upload_id"]).status_code == 404
-    client.post("/api/warehouse/specs", files={"file": ("sku.csv", content, "text/csv")})
+    client.get("/api/slotting/inputs/orders/sample")
     assert not path.exists()  # 新上传时清理超过保留时长的暂存
 
 
-def test_inbound_plan_and_upload_specs(client):
+def test_inbound_plan_and_upload_specs(client, tmp_path):
     content = "编码,货品名称,所属客户,托含量,主单位,转换前单位1,转换比,转换后单位1\nA,A,O,40,瓶,瓶,1,箱\n".encode()
     response = client.post("/api/warehouse/specs", files={"file": ("sku.csv", content, "text/csv")})
     assert response.status_code == 200
-    specs = response.json()["rows"]
-    response = client.post("/api/slotting/plan", json=dict(inventory=[], orders=[row(qty=40)], specs=specs))
+    info = response.json()
+    assert info["filename"] == "sku.csv" and info["count"] == 1 and info["saved_at"]
+    assert client.get("/api/warehouse/specs").json() == info
+    for bad in (b"bad\n1", "编码,货品名称,托含量\n".encode()):  # 校验失败时保留已保存的规格
+        assert client.post("/api/warehouse/specs", files={"file": ("bad.csv", bad, "text/csv")}).status_code == 422
+    assert client.get("/api/warehouse/specs").json() == info
+    response = client.post("/api/slotting/plan", json=dict(settings_scope=SCOPE, inventory=[], orders=[row(qty=40)]))
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["status"] == "feasible"
+    saved = json.loads((tmp_path / "results/warehouse" / result["run_id"] / "input.json").read_text(encoding="utf-8"))
+    assert [r["编码"] for r in saved["specs"]] == ["A"]  # 保存本次实际使用的规格
     assert result["assignments"][0]["level"] == 2  # 5.4：无周转等级整托取第2—5层最近合法货位
     page = client.get("/warehouse-results/" + result["run_id"])
     assert "下载 Excel 表格" in page.text
@@ -286,7 +298,7 @@ def test_platform_uses_same_post_and_refreshes_data_each_time(client, monkeypatc
 
     monkeypatch.setattr(service, "get_inventory_snapshot", inventory_get)
     monkeypatch.setattr(service, "get_sku_master_data", sku_get)
-    payload = dict(source="platform", orders=[row(qty=5)], inventory=[row(qty=999)])
+    payload = dict(settings_scope=SCOPE, source="platform", orders=[row(qty=5)], inventory=[row(qty=999)])
     first = client.post("/api/picking-path/plan", json=payload).json()
     second = client.post("/api/picking-path/plan", json=payload).json()
     assert first["status"] == "feasible"
@@ -297,7 +309,7 @@ def test_platform_uses_same_post_and_refreshes_data_each_time(client, monkeypatc
 
 
 def test_platform_not_configured_fails_without_file_fallback(client):
-    result = client.post("/api/slotting/plan", json=dict(source="platform", orders=[row()])).json()
+    result = client.post("/api/slotting/plan", json=dict(settings_scope=SCOPE, source="platform", orders=[row()])).json()
     assert result["status"] == "failed"
     assert "尚未联调" in result["message"]
     assert "assignments" not in result

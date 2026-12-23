@@ -18,6 +18,14 @@
 !data/picking_path/**
 !data/sku.xlsx
 !data/warehouse_layout.json
+!data/warehouse.json
+!data/template/
+!data/template/layout_template.xlsx
+!data/template/layout_example.xlsx
+!data/template/shelf_example.xlsx
+!data/template/库存_template.xlsx
+!data/template/入库订单_template.xlsx
+!data/template/出库订单_template.xlsx
 !data/货主清单.xlsx
 !data/货架.xlsx
 !config/

@@ -8,7 +8,8 @@ import threading
 import pandas as pd
 
 from core.paths import default_input_path, runtime_path
-from core.warehouse_layout import WarehouseLayout
+from core.settings_scope import current_scope, packaged_path, warehouse_relative
+from core.warehouse_layout import WarehouseLayout, slot_codes
 
 _lock = threading.Lock()
 
@@ -26,7 +27,12 @@ def _with_defaults(document):
     return document
 
 
-def location_code(slot_id):
+def location_code(slot_id, codes=None):
+    """批量换算时传入 slot_codes()，避免逐货位重复读取布局。"""
+    code = (slot_codes() if codes is None else codes).get(slot_id)
+    if code:
+        return code
+    # 旧布局未保存货位编号，沿用原仓库的编号规则。
     match = re.fullmatch(r"C(\d+)-(\d+)-(\d+)", str(slot_id))
     if not match:
         return slot_id
@@ -34,12 +40,14 @@ def location_code(slot_id):
     return f"01406-03-C-{rack:02}-{level:02}-{column:03}"
 
 
-def parse_catalog(content):
+def parse_catalog(content, slots=None):
+    """slots 为 {货位编号: 内部货位标识}，默认取当前布局。"""
     frame = pd.read_excel(BytesIO(content), header=1, dtype=str).fillna("")
     required = {"仓库编码", "项目名称", "货位编号"}
     if required - set(frame.columns):
         raise ValueError("货位表缺少字段：" + "、".join(sorted(required - set(frame.columns))))
-    slots = {location_code(slot): slot for slot in WarehouseLayout().slots}
+    codes = slot_codes()
+    slots = slots or {location_code(slot, codes): slot for slot in WarehouseLayout().slots}
     rows, specials, seen = [], [], set()
     for index, row in frame.iterrows():
         if not any(str(v).strip() for v in row):
@@ -59,7 +67,7 @@ def parse_catalog(content):
             specials.append(dict(record, slot_id=code, location_type="blocked" if blocked else "temporary",
                                  inbound_allowed=False, outbound_allowed=not blocked))
             continue
-        if not warehouse or not project or not re.fullmatch(r"\d+-\d+-C-\d+-\d+-\d+", code):
+        if not warehouse or not project or not code:
             raise ValueError(f"第{index + 3}行：仓库、项目或货位编号无效")
         if code not in slots:
             raise ValueError(f"第{index + 3}行：货位{code}属于通道或超出当前布局")
@@ -77,16 +85,20 @@ def parse_catalog(content):
 
 
 def read_catalog():
-    path = default_input_path("config/location_catalog.json")
+    path = default_input_path(warehouse_relative("location_catalog.json"))
     if not path.exists():
-        return parse_catalog(default_input_path("data/货架.xlsx").read_bytes())
+        return parse_catalog(packaged_path("data/货架.xlsx").read_bytes())
     return _with_defaults(json.loads(path.read_text(encoding="utf-8")))
 
 
 def save_catalog(content):
     document = parse_catalog(content)
+    scope = current_scope()
+    others = {r["warehouse_code"] for r in document["rows"] + document["special_locations"]} - {scope and scope["warehouse_code"]}
+    if scope and others:
+        raise ValueError(f"货架表包含其他仓库{'、'.join(sorted(others))}的货位，请切换到对应仓库后上传")
     with _lock:
-        path = runtime_path("config/location_catalog.json")
+        path = runtime_path(warehouse_relative("location_catalog.json"))
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".json.tmp")
         temporary.write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")

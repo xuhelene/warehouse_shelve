@@ -46,8 +46,8 @@ def test_repartitions_trips_to_reduce_complete_distance(monkeypatch, solver, str
 
 
 @pytest.mark.parametrize("flag, override, expected", [
-    (1, None, "minimum_capacity"), (0, None, "baseline"), (1, "baseline", "baseline"),
-    (1, "capacity_cuts", "capacity_cuts"),
+    (1, None, "route_partition"), (0, None, "route_partition"), (1, "baseline", "baseline"),
+    (1, "capacity_cuts", "capacity_cuts"), (1, "minimum_capacity", "minimum_capacity"),
 ])
 def test_production_plan_uses_and_saves_capacity_cut_default(tmp_path, monkeypatch, flag, override, expected):
     from apps import warehouse_service
@@ -78,7 +78,10 @@ def test_production_plan_uses_and_saves_capacity_cut_default(tmp_path, monkeypat
     assert result["status"] == "feasible", result
     assert result["model_variant"] == expected
     assert result["solver_stages"]
-    assert all((s["capacity_cuts"] > 0) == (expected != "baseline") for s in result["solver_stages"])
+    assert all(s["model_type"] == ("route_partition" if expected == "route_partition" else "arc")
+               for s in result["solver_stages"])
+    assert all((s["capacity_cuts"] > 0) == (expected in ("capacity_cuts", "minimum_capacity"))
+               for s in result["solver_stages"])
     assert all(not s.get("used_baseline") for s in result["solver_stages"])
     assert result["copt_runtime"]["environment_created"] == 1
     assert warehouse_service.read_run(result["run_id"]) == result
@@ -115,3 +118,30 @@ def test_distance_guard_ignores_roundoff_but_rejects_worse_routes(monkeypatch, s
     if fallback:
         assert stage["reason"] == "distance_worse_than_baseline"
     assert sum(row["base_quantity"] for row in result["picks"]) == 10
+
+
+@pytest.mark.parametrize("limited", [False, True])
+def test_route_partition_falls_back_to_arc_model_only_when_enumeration_is_incomplete(monkeypatch, limited):
+    from modules.picking_path.outbound_model import RouteEnumerationLimit
+    from tests.test_outbound_whole_units import stub_copt
+
+    stub_copt(monkeypatch)
+    if limited:
+        def limit(*args):
+            raise RouteEnumerationLimit("4节点超过完整路线枚举上限1")
+        monkeypatch.setattr(backend, "enumerate_routes", limit)
+    positions = dict(STAGING=0, A=10, B=-10, C=11, D=-11)
+    layout = SimpleNamespace(slots={s: {"level": 1} for s in "ABCD"},
+                             leg=lambda a, b: dict(start=a, end=b, distance=abs(positions[a] - positions[b])))
+    stock = [dict(slot_id=s, sku_id=s, owner_code="O", base_unit="箱", timestamp=0,
+                  base_quantity=Decimal(5), available_base=Decimal(5), conversion_ratio=Decimal(1)) for s in "ABCD"]
+    orders = [dict(row, order_no="SO") for row in stock]
+    result = backend.solve(stock, orders, {("O", s): Decimal(10) for s in "ABCD"}, layout, 1,
+                           dict(time_limit_s=10, threads=1))
+    stage = result["solver_stages"][0]
+    assert result["model_variant"] == "route_partition"
+    assert stage["model_type"] == ("arc" if limited else "route_partition")
+    assert ("route_partition_fallback" in stage) == limited
+    assert (stage["minimum_capacity_cuts"] >= 0 and stage["capacity_cuts"] > 0) == limited
+    assert stage["used_incumbent"] and result["total_distance"] == 44
+    assert [trip["loaded_boxes"] for trip in result["trips"]] == [10, 10]

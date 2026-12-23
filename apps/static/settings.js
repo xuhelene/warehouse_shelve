@@ -2,7 +2,6 @@
   'use strict';
   const $=id=>document.querySelector('#algorithm-settings #'+id), defaults={backend:'heuristic',time_limit_s:60,threads:8,mip_gap:0.005,layer_weight:1};
   let current=typeof location!=='undefined'&&new URLSearchParams(location.search).get('module')==='relocation'?'relocation':'slotting', drafts={}, saved={}, loaded=false, busy=false, persisted=false, version=0, generation=0;
-  const names={slotting:'入库推荐',picking_path:'拣货路径推荐',relocation:'快速移库'};
   function capture(){if(loaded){const gap=drafts[current].mip_gap;
     drafts[current]={backend:$('backend').value,time_limit_s:Number($('time-limit').value),threads:Number($('threads').value),layer_weight:Number($('layer-weight').value),
       mip_gap:current==='slotting'&&Number($('gap').value)!==Number((gap*100).toFixed(8))?Number($('gap').value)/100:gap,
@@ -46,7 +45,8 @@
     $('save').disabled=!loaded||busy;
   }
   function render(){
-    const value=drafts[current];$('module-title').textContent=names[current];$('save').textContent=current==='slotting'?'保存入库配置':current==='relocation'?'保存移库配置':'保存拣货配置';
+    const value=drafts[current];$('save').textContent=current==='slotting'?'保存入库配置':current==='relocation'?'保存移库配置':'保存拣货配置';
+    $('distance-preference-help').textContent=current==='picking_path'?'优先低层可能会从更远处拣货':'优先低层可能会放在更远处';
     $('layer-weight').value=value.layer_weight;
     $('heuristic-algorithm').value=value.heuristic_algorithm||'VNS';$('backend').value=value.backend;$('time-limit').value=value.time_limit_s;$('threads').value=value.threads;$('gap').value=Number((value.mip_gap*100).toFixed(8));
     document.querySelectorAll('[role=tab]').forEach(tab=>{const active=tab.dataset.module===current;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;if(active)$('panel').setAttribute('aria-labelledby',tab.id);});

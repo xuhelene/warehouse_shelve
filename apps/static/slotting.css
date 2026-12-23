@@ -18,3 +18,17 @@
 .warehouse-config{display:flex;flex-wrap:wrap;gap:10px 20px}.warehouse-config label{display:flex;align-items:center}.slotting-page .warehouse-config select{min-width:100px;max-width:260px}#warehouse-config-status{font-size:12px;color:#53667e;margin:8px 0 0}
 .slotting-page #message{white-space:pre-line}
 #borrowing-legend{gap:16px}#borrowing-legend[hidden]{display:none}.legend-borrowable{border:2px solid #d69a45;background:#fff3df}.legend-context{border:1px solid #d4dce7;background:#edf0f4}
+
+.slotting-page .dropzone{padding:14px 12px 10px;background:#f8faff}
+.slotting-page .dropzone .file-button{position:relative;min-width:144px;background:#4b78ed;border-color:#4b78ed;color:white;font-weight:600}
+.slotting-page .dropzone .file-button:hover{background:#3d68d8;border-color:#3d68d8}
+.slotting-page .dropzone .file-button input{display:block;position:absolute;width:1px;height:1px;opacity:0;padding:0}
+.slotting-page .dropzone p{margin:8px 0;color:#7a8595}
+.slotting-page .upload-tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;color:#c3ccda}
+.slotting-page .upload-link{display:inline-block;border:0;background:transparent;padding:4px 0;margin:0;color:#4c7cf5;font-size:12px;line-height:1.5;cursor:pointer}
+.slotting-page .upload-link:hover:not(:disabled){color:#2856b7;text-decoration:underline;text-underline-offset:3px}
+.slotting-page .upload-link:disabled{color:#9aa4b2;opacity:1;cursor:not-allowed}
+.slotting-page .upload-link:focus-visible,.slotting-page .dropzone .file-button:focus-within{outline:2px solid #4c7cf5;outline-offset:3px}
+.slotting-page .upload-summary{display:flex;align-items:baseline;gap:12px;padding:6px 2px 0}
+.slotting-page .upload-summary .status{flex:1;min-width:0;margin:0;color:#61718a;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.slotting-page .upload-summary .details{flex-shrink:0}

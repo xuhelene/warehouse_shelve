@@ -4772,11 +4772,15 @@
       }
     ],
     "slots": [
-      "C15-1-1"
+      "C15-1-1",
+      "C15-2-1"
     ],
     "grades": [],
     "expected": {
-      "count": 1
+      "count": 1,
+      "assigned_slots": [
+        "C15-2-1"
+      ]
     }
   },
   {

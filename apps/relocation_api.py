@@ -11,10 +11,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from apps.warehouse_data import load_specs
-from apps.warehouse_service import _json_value
+from apps.warehouse_service import _json_value, warehouse_snapshot
 from core.business_settings import apply_rules, read_settings
 from core.algorithm_settings import read_settings as read_solver_settings
-from core.location_catalog import validate_projects, project_scope
+from core.location_catalog import location_code, validate_projects, project_scope
 from core.location_borrowing import read_settings as read_borrowing
 from core.paths import resource_path, runtime_path
 from core.settings_scope import resolve_scope, use_scope
@@ -63,11 +63,13 @@ def generate(request, output_root=None):
     if len(projects)!=1:
         raise ValueError('当前库存中没有所选项目的唯一库存')
     project = next(iter(projects))
+    with use_scope(scope):
+        warehouse = warehouse_snapshot()
     run_id = uuid4().hex
     folder = (output_root or runtime_path('results/relocation')) / run_id
     folder.mkdir(parents=True)
     payload = request.model_dump()
-    result = dict(run_id=run_id,operation='quick_relocation',project_name=project,settings_scope=scope,
+    result = dict(run_id=run_id,operation='quick_relocation',project_name=project,settings_scope=scope,warehouse=warehouse,
                   status='failed',started_at=datetime.now(timezone.utc).isoformat(),tasks=[],warnings=[])
     with use_scope(scope):
         try:
@@ -88,6 +90,9 @@ def generate(request, output_root=None):
             payload.update(specs=specs,effective_options=options,column_pitch_m=pitch,
                            location_borrowing=borrowing.model_dump(),business_settings=read_settings().model_dump())
             result.update(plan(stock,layout,project,options))
+            for row in result['skipped']:
+                if row.get('slot_id'):
+                    row.setdefault('location_code',location_code(row['slot_id']))
             result.update(max_columns=request.options.max_columns,column_pitch_m=pitch)
         except (ValueError,RuntimeError,TimeoutError,OSError,ImportError,KeyError,TypeError) as error:
             result.update(status='failed',message=str(error))
@@ -113,7 +118,11 @@ def read_run(run_id: str):
     file = runtime_path('results/relocation')/run_id/'result.json'
     if not file.exists():
         raise HTTPException(404,'移库结果不存在')
-    return json.loads(file.read_text(encoding='utf-8'))
+    result = json.loads(file.read_text(encoding='utf-8'))
+    for row in result.get('skipped') or []:
+        if row.get('slot_id'):
+            row.setdefault('location_code',location_code(row['slot_id']))
+    return result
 
 
 @router.get('/api/relocation/runs/{run_id}/download')
