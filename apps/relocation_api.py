@@ -21,6 +21,7 @@ from core.settings_scope import resolve_scope, use_scope
 from core.warehouse_layout import WarehouseLayout
 from modules.relocation.planning_service import QuickOptions, plan
 from modules.relocation.quick_model import prepare_inventory
+from modules.relocation.deep_planning import DeepOptions, plan as plan_deep
 
 router = APIRouter(tags=['relocation'])
 
@@ -53,10 +54,18 @@ class Request(BaseModel):
     options: Workload
 
 
+class DeepRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    inventory: list[dict] = Field(min_length=1)
+    settings_scope: dict[str,str]
+    options: DeepOptions = Field(default_factory=DeepOptions)
+
+
 def generate(request, output_root=None):
+    deep = isinstance(request, DeepRequest)
     scope = resolve_scope(**request.settings_scope)
     if scope['project_code']=='ALL':
-        raise ValueError('快速移库每次请选择一个具体项目')
+        raise ValueError('移库每次请选择一个具体项目')
     if any(r.get('warehouse_code')!=scope['warehouse_code'] for r in request.inventory):
         raise ValueError('库存仓库必须与所选仓库一致')
     projects = {r.get('project_name') for r in request.inventory if r.get('project_name') and project_scope(r['project_name'])==scope['project_code']}
@@ -69,15 +78,18 @@ def generate(request, output_root=None):
     folder = (output_root or runtime_path('results/relocation')) / run_id
     folder.mkdir(parents=True)
     payload = request.model_dump()
-    result = dict(run_id=run_id,operation='quick_relocation',project_name=project,settings_scope=scope,warehouse=warehouse,
+    result = dict(run_id=run_id,operation='deep_relocation' if deep else 'quick_relocation',mode='deep' if deep else 'quick',project_name=project,settings_scope=scope,warehouse=warehouse,
                   status='failed',started_at=datetime.now(timezone.utc).isoformat(),tasks=[],warnings=[])
     with use_scope(scope):
         try:
-            config = read_solver_settings()['relocation']
+            config = request.options.model_dump() if deep else read_solver_settings()['relocation']
             layout = WarehouseLayout(config['layer_weight'])
-            pitch = column_pitch(layout)
-            options = QuickOptions.model_validate({**config,'max_distance_m':request.options.max_columns*pitch,
-                                                   'max_tasks':request.options.max_tasks}).model_dump()
+            if deep:
+                options = config
+            else:
+                pitch = column_pitch(layout)
+                options = QuickOptions.model_validate({**config,'max_distance_m':request.options.max_columns*pitch,
+                                                       'max_tasks':request.options.max_tasks}).model_dump()
             selected = [r for r in request.inventory if r.get('project_name')==project]
             validate_projects(request.inventory,selected[:1],layout)
             borrowing = read_borrowing()
@@ -87,13 +99,18 @@ def generate(request, output_root=None):
             specs = load_specs()['rows']
             stock = prepare_inventory(request.inventory,specs,layout,project)
             apply_rules(layout,[r for r in stock if r['project_name']==project],read_settings())
-            payload.update(specs=specs,effective_options=options,column_pitch_m=pitch,
+            payload.update(specs=specs,effective_options=options,
                            location_borrowing=borrowing.model_dump(),business_settings=read_settings().model_dump())
-            result.update(plan(stock,layout,project,options))
+            if deep:
+                result.update(plan_deep(request.inventory,specs,layout,project,options))
+            else:
+                result.update(plan(stock,layout,project,options))
+                payload['column_pitch_m'] = pitch
             for row in result['skipped']:
                 if row.get('slot_id'):
                     row.setdefault('location_code',location_code(row['slot_id']))
-            result.update(max_columns=request.options.max_columns,column_pitch_m=pitch)
+            if not deep:
+                result.update(max_columns=request.options.max_columns,column_pitch_m=pitch)
         except (ValueError,RuntimeError,TimeoutError,OSError,ImportError,KeyError,TypeError) as error:
             result.update(status='failed',message=str(error))
     result['finished_at'] = datetime.now(timezone.utc).isoformat()
@@ -105,6 +122,14 @@ def generate(request, output_root=None):
 
 @router.post('/api/relocation/plan')
 async def quick_plan(request: Request):
+    try:
+        return await run_in_threadpool(generate,request)
+    except (ValueError,TypeError,OSError) as error:
+        raise HTTPException(422,str(error)) from error
+
+
+@router.post('/api/relocation/deep/plan')
+async def deep_plan(request: DeepRequest):
     try:
         return await run_in_threadpool(generate,request)
     except (ValueError,TypeError,OSError) as error:
